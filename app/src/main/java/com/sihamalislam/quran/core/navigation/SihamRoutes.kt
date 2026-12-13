@@ -1,0 +1,18 @@
+package com.sihamalislam.quran.core.navigation
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data object HomeRoute
+
+@Serializable
+data class ReaderRoute(
+    val surahNumber: Int = 1,
+    val ayahNumber: Int = 1
+)
+
+@Serializable
+data object SearchRoute
+
+@Serializable
+data object AudioRoute
