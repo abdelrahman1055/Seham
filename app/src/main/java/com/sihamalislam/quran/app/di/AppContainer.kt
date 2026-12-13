@@ -9,6 +9,7 @@ import com.sihamalislam.quran.core.database.SihamDatabase
 import com.sihamalislam.quran.features.audio.data.AudioPreferencesRepository
 import com.sihamalislam.quran.features.audio.data.QuranAudioDownloadManager
 import com.sihamalislam.quran.features.audio.player.QuranAudioController
+import com.sihamalislam.quran.features.memorization.data.MemorizationRepository
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -51,6 +52,12 @@ class AppContainer(context: Context) {
             quranRepository = quranRepository,
             audioPreferencesRepository = audioPreferencesRepository,
             downloadManager = audioDownloadManager
+        )
+    }
+
+    val memorizationRepository: MemorizationRepository by lazy {
+        MemorizationRepository(
+            memorizationDao = database.memorizationDao()
         )
     }
 }

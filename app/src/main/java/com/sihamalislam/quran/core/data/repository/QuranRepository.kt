@@ -156,55 +156,6 @@ class QuranRepository(
             .toList()
     }
 
-    suspend fun getAyahsForSurahOnce(surahNumber: Int): List<Ayah> = withContext(ioDispatcher) {
-        quranDao.getAyahsBySurahOnce(surahNumber).map { it.toDomain() }
-    }
-
-    suspend fun searchAyahs(
-        rawQuery: String,
-        surahFilter: Int? = null,
-        juzFilter: Int? = null
-    ): List<QuranSearchResult> = withContext(ioDispatcher) {
-        val token = ArabicTextNormalizer.extractSqlTokenForPreFilter(rawQuery)
-        if (token.isBlank()) return@withContext emptyList()
-
-        val candidates = quranDao.searchAyahCandidates(
-            tokenA = token,
-            tokenB = token,
-            surahNumber = surahFilter,
-            juzNumber = juzFilter
-        )
-
-        candidates
-            .asSequence()
-            .filter { row ->
-                ArabicTextNormalizer.matches(
-                    normalizedWithAlif = row.normalizedText,
-                    normalizedCompact = row.normalizedTextCompact,
-                    rawQuery = rawQuery
-                )
-            }
-            .map { row ->
-                QuranSearchResult(
-                    ayah = Ayah(
-                        globalIndex = row.globalIndex,
-                        surahNumber = row.surahNumber,
-                        ayahNumber = row.ayahNumber,
-                        textUthmani = row.textUthmani,
-                        juz = row.juz,
-                        hizb = row.hizb,
-                        rubInHizb = row.rubInHizb,
-                        page = row.page,
-                        isSajdah = row.isSajdah,
-                        sajdahType = row.sajdahType,
-                        pauseMarks = row.pauseMarks
-                    ),
-                    surahNameArabic = row.surahNameArabic
-                )
-            }
-            .toList()
-    }
-
     fun observeAllBookmarks(): Flow<List<Bookmark>> =
         quranDao.observeAllBookmarks().map { list -> list.map { it.toDomain() } }
 

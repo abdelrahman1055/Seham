@@ -16,3 +16,9 @@ data object SearchRoute
 
 @Serializable
 data object AudioRoute
+
+@Serializable
+data object MemorizationRoute
+
+@Serializable
+data object SettingsRoute

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
@@ -34,6 +35,12 @@ class SihamUiAndNavigationRobolectricTest {
     fun `home screen enforces rtl and navigates to modern reader on continue reading`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val container = (context as com.sihamalislam.quran.app.SihamAlIslamApplication).container
+        kotlinx.coroutines.runBlocking {
+            container.preferencesRepository.saveReadingPosition(1, 1, 0)
+            container.preferencesRepository.setAppLanguage(
+                com.sihamalislam.quran.core.domain.model.AppLanguage.ARABIC_EG
+            )
+        }
 
         composeTestRule.setContent {
             SihamAlIslamRoot(appContainer = container)
@@ -51,6 +58,12 @@ class SihamUiAndNavigationRobolectricTest {
         composeTestRule.onNodeWithText("سهام الإسلام").assertIsDisplayed()
         composeTestRule.onNodeWithTag("continue_reading_button").performClick()
 
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+            composeTestRule
+                .onAllNodes(hasTestTag("modern_reader_screen"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
         composeTestRule.waitUntil(timeoutMillis = 15_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("ayah_item_1_1"))
@@ -168,5 +181,127 @@ class SihamUiAndNavigationRobolectricTest {
         assertEquals(LayoutDirection.Rtl, observedDirection)
         composeTestRule.onNodeWithTag("integrity_halted_screen").assertIsDisplayed()
         composeTestRule.onNodeWithTag("integrity_retry_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun `home memorization card opens memorization screen switches hide levels and updates home counts`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val container = (context as com.sihamalislam.quran.app.SihamAlIslamApplication).container
+
+        composeTestRule.setContent {
+            SihamAlIslamRoot(appContainer = container)
+        }
+
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+            composeTestRule
+                .onAllNodes(hasTestTag("home_memorization_card"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("home_memorization_card").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+            composeTestRule
+                .onAllNodes(hasTestTag("memorization_screen"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+
+        // Choose 5x repetition and open Practice tab
+        composeTestRule.onNodeWithTag("rep_chip_5").performClick()
+        composeTestRule.onNodeWithTag("mem_tab_practice").performClick()
+        composeTestRule.waitForIdle()
+
+        // Scroll to hide levels card and mark memorized
+        composeTestRule.onNodeWithTag("memorization_lazy_list")
+            .performScrollToNode(hasTestTag("hide_level_selector_card"))
+        composeTestRule.onNodeWithTag("hide_level_first_word_only").performClick()
+        composeTestRule.onNodeWithTag("hide_level_completely_hidden").performClick()
+        composeTestRule.onNodeWithTag("memorization_lazy_list")
+            .performScrollToNode(hasTestTag("mark_segment_memorized_button"))
+        composeTestRule.onNodeWithTag("mark_segment_memorized_button").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+            composeTestRule
+                .onAllNodes(hasTestTag("mem_banner_memorized_count"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("7 آية محفوظة").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("memorization_back_button").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+            composeTestRule
+                .onAllNodes(hasTestTag("home_screen"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+            composeTestRule
+                .onAllNodes(hasTestTag("home_memorized_ayahs_text"), useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("home_memorized_ayahs_text", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("7 آية محفوظة").assertIsDisplayed()
+    }
+
+    @Test
+    fun `settings screen shows developer info toggles language and reminder`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val container = (context as com.sihamalislam.quran.app.SihamAlIslamApplication).container
+
+        composeTestRule.setContent {
+            SihamAlIslamRoot(appContainer = container)
+        }
+
+        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+            composeTestRule
+                .onAllNodes(hasTestTag("home_open_settings_button"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("home_open_settings_button").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+            composeTestRule
+                .onAllNodes(hasTestTag("settings_screen"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("settings_lazy_list")
+            .performScrollToNode(hasTestTag("settings_developer_card"))
+        composeTestRule.onNodeWithText("عبدالرحمن سامي").assertIsDisplayed()
+        composeTestRule.onNodeWithText("abdelrahman1055@gmail.com").assertIsDisplayed()
+
+        // Toggle language to English and verify Home switches to English
+        composeTestRule.onNodeWithTag("settings_lazy_list")
+            .performScrollToNode(hasTestTag("settings_lang_english"))
+        composeTestRule.onNodeWithTag("settings_lang_english").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("settings_back_button").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+            composeTestRule
+                .onAllNodes(hasTestTag("home_screen"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("Siham Al-Islam").assertIsDisplayed()
+
+        // Switch back to Arabic Egyptian so default preference stays clean
+        composeTestRule.onNodeWithTag("home_open_settings_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+            composeTestRule
+                .onAllNodes(hasTestTag("settings_lang_arabic_eg"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("settings_lang_arabic_eg").performClick()
+        composeTestRule.waitForIdle()
     }
 }

@@ -7,10 +7,12 @@ import com.sihamalislam.quran.core.data.preferences.ReadingPreferencesRepository
 import com.sihamalislam.quran.core.data.repository.QuranRepository
 import com.sihamalislam.quran.core.domain.model.Bookmark
 import com.sihamalislam.quran.core.domain.model.JuzInfo
+import com.sihamalislam.quran.core.domain.model.MemorizationSummary
 import com.sihamalislam.quran.core.domain.model.QuranIntegrityState
 import com.sihamalislam.quran.core.domain.model.ReadingPreferences
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
 import com.sihamalislam.quran.core.domain.model.Surah
+import com.sihamalislam.quran.features.memorization.data.MemorizationRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +32,7 @@ data class HomeUiState(
     val juzIndex: List<JuzInfo> = emptyList(),
     val bookmarks: List<Bookmark> = emptyList(),
     val preferences: ReadingPreferences = ReadingPreferences(),
+    val memorizationSummary: MemorizationSummary = MemorizationSummary(),
     val selectedTab: HomeIndexTab = HomeIndexTab.SURAHS,
     val quickFilterQuery: String = ""
 ) {
@@ -59,7 +62,8 @@ data class HomeUiState(
 
 class HomeViewModel(
     private val quranRepository: QuranRepository,
-    private val preferencesRepository: ReadingPreferencesRepository
+    private val preferencesRepository: ReadingPreferencesRepository,
+    private val memorizationRepository: MemorizationRepository
 ) : ViewModel() {
 
     private val selectedTab = MutableStateFlow(HomeIndexTab.SURAHS)
@@ -71,6 +75,7 @@ class HomeViewModel(
         quranRepository.observeJuzIndex(),
         quranRepository.observeAllBookmarks(),
         preferencesRepository.preferences,
+        memorizationRepository.observeSummary(),
         selectedTab,
         quickFilterQuery
     ) { values ->
@@ -82,8 +87,9 @@ class HomeViewModel(
         @Suppress("UNCHECKED_CAST")
         val bookmarks = values[3] as List<Bookmark>
         val prefs = values[4] as ReadingPreferences
-        val tab = values[5] as HomeIndexTab
-        val filter = values[6] as String
+        val memSummary = values[5] as MemorizationSummary
+        val tab = values[6] as HomeIndexTab
+        val filter = values[7] as String
 
         HomeUiState(
             integrityState = integrity,
@@ -91,6 +97,7 @@ class HomeViewModel(
             juzIndex = juzs,
             bookmarks = bookmarks,
             preferences = prefs,
+            memorizationSummary = memSummary,
             selectedTab = tab,
             quickFilterQuery = filter
         )
@@ -139,11 +146,12 @@ class HomeViewModel(
 
     class Factory(
         private val quranRepository: QuranRepository,
-        private val preferencesRepository: ReadingPreferencesRepository
+        private val preferencesRepository: ReadingPreferencesRepository,
+        private val memorizationRepository: MemorizationRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return HomeViewModel(quranRepository, preferencesRepository) as T
+            return HomeViewModel(quranRepository, preferencesRepository, memorizationRepository) as T
         }
     }
 }

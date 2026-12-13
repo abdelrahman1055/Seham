@@ -277,6 +277,94 @@ class QuranAudioController(
         }
     }
 
+    sealed interface TalqeenAudioResult {
+        data object Completed : TalqeenAudioResult
+        data class OfflineOrUnavailable(val message: String) : TalqeenAudioResult
+        data object Cancelled : TalqeenAudioResult
+    }
+
+    suspend fun playSingleAyahForTalqeen(surah: Surah, ayahNumber: Int): TalqeenAudioResult {
+        val clampedAyah = ayahNumber.coerceIn(1, surah.ayahCount)
+        val prefs = audioPreferencesRepository.preferences.first()
+        val reciterId = prefs.reciterId
+        val localFile = downloadManager.getLocalAyahFileIfExists(
+            reciterId = reciterId,
+            surahNumber = surah.number,
+            ayahNumber = clampedAyah
+        )
+        if (localFile == null && !downloadManager.isNetworkAvailable()) {
+            return TalqeenAudioResult.OfflineOrUnavailable(
+                "لا يوجد اتصال بالإنترنت ولم يتم تنزيل السورة أوفلاين."
+            )
+        }
+
+        val uri = if (localFile != null) {
+            Uri.fromFile(localFile)
+        } else {
+            Uri.parse(RecitersCatalog.buildAyahUrl(reciterId, surah.number, clampedAyah))
+        }
+        val reciter = RecitersCatalog.findById(reciterId)
+        val extras = Bundle().apply {
+            putInt(EXTRA_SURAH, surah.number)
+            putString(EXTRA_SURAH_NAME, surah.nameArabic)
+            putInt(EXTRA_AYAH_COUNT, surah.ayahCount)
+            putInt(EXTRA_AYAH, clampedAyah)
+        }
+        val singleItem = MediaItem.Builder()
+            .setMediaId("talqeen:${reciterId}:${surah.number}:$clampedAyah")
+            .setUri(uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle("تلقين سورة ${surah.nameArabic} • الآية $clampedAyah")
+                    .setArtist(reciter.nameArabic)
+                    .setAlbumTitle("سهام الإسلام")
+                    .setExtras(extras)
+                    .build()
+            )
+            .build()
+
+        return runCatching {
+            val player = ensureController()
+            suspendCancellableCoroutine { cont ->
+                val talqeenListener = object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        if (playbackState == Player.STATE_ENDED && cont.isActive) {
+                            player.removeListener(this)
+                            cont.resume(TalqeenAudioResult.Completed)
+                        }
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        if (cont.isActive) {
+                            player.removeListener(this)
+                            cont.resume(
+                                TalqeenAudioResult.OfflineOrUnavailable(
+                                    "تعذّر تشغيل التلاوة حاليًا."
+                                )
+                            )
+                        }
+                    }
+                }
+                player.addListener(talqeenListener)
+                cont.invokeOnCancellation {
+                    player.removeListener(talqeenListener)
+                    player.pause()
+                }
+                player.repeatMode = Player.REPEAT_MODE_OFF
+                player.setPlaybackSpeed(prefs.playbackSpeed)
+                player.setMediaItems(listOf(singleItem), 0, 0L)
+                player.prepare()
+                player.play()
+            }
+        }.getOrElse {
+            TalqeenAudioResult.OfflineOrUnavailable("تعذّر تشغيل التلاوة حاليًا.")
+        }
+    }
+
+    fun pausePlayback() {
+        controller?.pause()
+    }
+
     private fun buildQueueItems(
         surah: Surah,
         reciterId: String,

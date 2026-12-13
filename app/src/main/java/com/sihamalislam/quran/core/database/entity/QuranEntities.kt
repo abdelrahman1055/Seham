@@ -107,3 +107,35 @@ data class AudioDownloadEntity(
     val status: String,
     val updatedAtMillis: Long
 )
+
+@Entity(
+    tableName = "memorization_segments",
+    indices = [
+        Index(value = ["surahNumber"]),
+        Index(value = ["nextReviewAtMillis"])
+    ]
+)
+data class MemorizationSegmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val surahNumber: Int,
+    val surahNameArabic: String,
+    val startAyah: Int,
+    val endAyah: Int,
+    val repetitionCount: Int,
+    val srsLevel: Int,
+    val nextReviewAtMillis: Long,
+    val lastReviewedAtMillis: Long?,
+    val isMemorized: Boolean,
+    val correctReviewsCount: Int,
+    val wrongReviewsCount: Int,
+    val createdAtMillis: Long
+)
+
+@Entity(tableName = "memorization_daily_logs")
+data class MemorizationDailyLogEntity(
+    @PrimaryKey val dateEpochDay: Long,
+    val memorizedAyahsCount: Int,
+    val reviewedSegmentsCount: Int,
+    val completedRepetitionsCount: Int,
+    val updatedAtMillis: Long
+)

@@ -36,11 +36,16 @@ class ReadingPreferencesRepository(private val context: Context) {
         val WIRD_TARGET_PAGES = intPreferencesKey("wird_target_pages")
         val WIRD_COMPLETED_PAGES = intPreferencesKey("wird_completed_pages")
         val MEMORIZED_SURAHS = intPreferencesKey("memorized_surahs_count")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val MEM_REMINDER_ENABLED = booleanPreferencesKey("mem_reminder_enabled")
+        val MEM_REMINDER_HOUR = intPreferencesKey("mem_reminder_hour")
+        val MEM_REMINDER_MINUTE = intPreferencesKey("mem_reminder_minute")
     }
 
     val preferences: Flow<ReadingPreferences> = context.readingPrefsDataStore.data.map { prefs ->
         val themeName = prefs[Keys.THEME_MODE]
         val displayName = prefs[Keys.DISPLAY_MODE]
+        val langName = prefs[Keys.APP_LANGUAGE]
         ReadingPreferences(
             position = ReadingPosition(
                 surahNumber = (prefs[Keys.LAST_SURAH] ?: 1).coerceIn(1, 114),
@@ -57,7 +62,13 @@ class ReadingPreferencesRepository(private val context: Context) {
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
             dailyWirdTargetPages = (prefs[Keys.WIRD_TARGET_PAGES] ?: 4).coerceAtLeast(1),
             dailyWirdCompletedPages = (prefs[Keys.WIRD_COMPLETED_PAGES] ?: 0).coerceAtLeast(0),
-            memorizedSurahsCount = (prefs[Keys.MEMORIZED_SURAHS] ?: 0).coerceIn(0, 114)
+            memorizedSurahsCount = (prefs[Keys.MEMORIZED_SURAHS] ?: 0).coerceIn(0, 114),
+            appLanguage = com.sihamalislam.quran.core.domain.model.AppLanguage.entries
+                .firstOrNull { it.name == langName }
+                ?: com.sihamalislam.quran.core.domain.model.AppLanguage.ARABIC_EG,
+            memorizationReminderEnabled = prefs[Keys.MEM_REMINDER_ENABLED] ?: false,
+            memorizationReminderHour = (prefs[Keys.MEM_REMINDER_HOUR] ?: 20).coerceIn(0, 23),
+            memorizationReminderMinute = (prefs[Keys.MEM_REMINDER_MINUTE] ?: 0).coerceIn(0, 59)
         )
     }
 
@@ -97,6 +108,20 @@ class ReadingPreferencesRepository(private val context: Context) {
     suspend fun setKeepScreenOn(enabled: Boolean) {
         context.readingPrefsDataStore.edit { prefs ->
             prefs[Keys.KEEP_SCREEN_ON] = enabled
+        }
+    }
+
+    suspend fun setAppLanguage(language: com.sihamalislam.quran.core.domain.model.AppLanguage) {
+        context.readingPrefsDataStore.edit { prefs ->
+            prefs[Keys.APP_LANGUAGE] = language.name
+        }
+    }
+
+    suspend fun setMemorizationReminder(enabled: Boolean, hour: Int, minute: Int) {
+        context.readingPrefsDataStore.edit { prefs ->
+            prefs[Keys.MEM_REMINDER_ENABLED] = enabled
+            prefs[Keys.MEM_REMINDER_HOUR] = hour.coerceIn(0, 23)
+            prefs[Keys.MEM_REMINDER_MINUTE] = minute.coerceIn(0, 59)
         }
     }
 

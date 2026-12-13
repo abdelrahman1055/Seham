@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -14,16 +15,23 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.sihamalislam.quran.app.di.AppContainer
+import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
+import com.sihamalislam.quran.core.design.i18n.stringsFor
 import com.sihamalislam.quran.core.design.theme.SihamTheme
+import com.sihamalislam.quran.core.domain.model.AppLanguage
 import com.sihamalislam.quran.core.domain.model.ReadingPreferences
 import com.sihamalislam.quran.features.audio.AudioScreen
 import com.sihamalislam.quran.features.audio.AudioViewModel
 import com.sihamalislam.quran.features.home.HomeScreen
 import com.sihamalislam.quran.features.home.HomeViewModel
+import com.sihamalislam.quran.features.memorization.MemorizationScreen
+import com.sihamalislam.quran.features.memorization.MemorizationViewModel
 import com.sihamalislam.quran.features.quran.ModernReaderScreen
 import com.sihamalislam.quran.features.quran.ModernReaderViewModel
 import com.sihamalislam.quran.features.search.SearchScreen
 import com.sihamalislam.quran.features.search.SearchViewModel
+import com.sihamalislam.quran.features.settings.SettingsScreen
+import com.sihamalislam.quran.features.settings.SettingsViewModel
 
 @Composable
 fun SihamAlIslamRoot(
@@ -33,9 +41,17 @@ fun SihamAlIslamRoot(
 ) {
     val preferences by appContainer.preferencesRepository.preferences
         .collectAsStateWithLifecycle(initialValue = ReadingPreferences())
+    val layoutDirection = if (preferences.appLanguage == AppLanguage.ENGLISH) {
+        LayoutDirection.Ltr
+    } else {
+        LayoutDirection.Rtl
+    }
+    val appStrings = stringsFor(preferences.appLanguage)
 
-    // Enforce authentic Arabic RTL layout across the entire application.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides layoutDirection,
+        LocalAppStrings provides appStrings
+    ) {
         SihamTheme(themeMode = preferences.themeMode) {
             NavHost(
                 navController = navController,
@@ -46,7 +62,8 @@ fun SihamAlIslamRoot(
                     val homeViewModel: HomeViewModel = viewModel(
                         factory = HomeViewModel.Factory(
                             quranRepository = appContainer.quranRepository,
-                            preferencesRepository = appContainer.preferencesRepository
+                            preferencesRepository = appContainer.preferencesRepository,
+                            memorizationRepository = appContainer.memorizationRepository
                         )
                     )
                     HomeScreen(
@@ -59,6 +76,12 @@ fun SihamAlIslamRoot(
                         },
                         onOpenAudio = {
                             navController.navigate(AudioRoute)
+                        },
+                        onOpenMemorization = {
+                            navController.navigate(MemorizationRoute)
+                        },
+                        onOpenSettings = {
+                            navController.navigate(SettingsRoute)
                         }
                     )
                 }
@@ -105,6 +128,35 @@ fun SihamAlIslamRoot(
                     )
                     AudioScreen(
                         viewModel = audioViewModel,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable<MemorizationRoute> {
+                    val memorizationViewModel: MemorizationViewModel = viewModel(
+                        factory = MemorizationViewModel.Factory(
+                            quranRepository = appContainer.quranRepository,
+                            memorizationRepository = appContainer.memorizationRepository,
+                            audioPreferencesRepository = appContainer.audioPreferencesRepository,
+                            audioController = appContainer.audioController
+                        )
+                    )
+                    MemorizationScreen(
+                        viewModel = memorizationViewModel,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable<SettingsRoute> {
+                    val appContext = LocalContext.current.applicationContext
+                    val settingsViewModel: SettingsViewModel = viewModel(
+                        factory = SettingsViewModel.Factory(
+                            appContext = appContext,
+                            preferencesRepository = appContainer.preferencesRepository
+                        )
+                    )
+                    SettingsScreen(
+                        viewModel = settingsViewModel,
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }

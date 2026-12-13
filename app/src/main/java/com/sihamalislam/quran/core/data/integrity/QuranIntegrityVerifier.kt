@@ -1,7 +1,6 @@
 package com.sihamalislam.quran.core.data.integrity
 
 import com.sihamalislam.quran.core.data.search.ArabicTextNormalizer
-import com.sihamalislam.quran.core.data.search.ArabicTextNormalizer
 import com.sihamalislam.quran.core.database.entity.AyahEntity
 import com.sihamalislam.quran.core.database.entity.QuranIntegrityMetaEntity
 import com.sihamalislam.quran.core.database.entity.SurahEntity

@@ -92,6 +92,18 @@ data class ReadingPosition(
     val updatedAtMillis: Long = 0L
 )
 
+enum class AppLanguage(val arabicLabel: String, val englishLabel: String) {
+    ARABIC_EG("العربية (مصري)", "Arabic (Egyptian)"),
+    ENGLISH("English", "English")
+}
+
+enum class AyahHideLevel(val arabicLabel: String, val englishLabel: String) {
+    FULL("الآية كاملة", "Full Ayah"),
+    HIDDEN_WORDS("كلمات مخفية", "Hidden Words"),
+    FIRST_WORD_ONLY("أول الآية بس", "First Word Only"),
+    COMPLETELY_HIDDEN("مفيش حاجة", "Fully Hidden")
+}
+
 data class ReadingPreferences(
     val position: ReadingPosition = ReadingPosition(),
     val fontSizeSp: Float = 26f,
@@ -101,7 +113,11 @@ data class ReadingPreferences(
     val keepScreenOn: Boolean = true,
     val dailyWirdTargetPages: Int = 4,
     val dailyWirdCompletedPages: Int = 0,
-    val memorizedSurahsCount: Int = 0
+    val memorizedSurahsCount: Int = 0,
+    val appLanguage: AppLanguage = AppLanguage.ARABIC_EG,
+    val memorizationReminderEnabled: Boolean = false,
+    val memorizationReminderHour: Int = 20,
+    val memorizationReminderMinute: Int = 0
 )
 
 data class QuranDatasetMeta(
@@ -164,39 +180,37 @@ data class SurahAudioDownload(
     val status: DownloadStatus
 )
 
-
-data class QuranSearchResult(
-    val ayah: Ayah,
-    val surahNameArabic: String
-)
-
-data class Reciter(
-    val id: String,
-    val nameArabic: String,
-    val styleArabic: String,
-    val baseUrl: String
-)
-
-enum class RepeatModeOption(val arabicLabel: String) {
-    NONE("بدون تكرار"),
-    SINGLE_AYAH("تكرار الآية"),
-    AYAH_RANGE("تكرار مجموعة آيات")
-}
-
-enum class DownloadStatus {
-    NOT_DOWNLOADED,
-    DOWNLOADING,
-    DOWNLOADED,
-    FAILED
-}
-
-data class SurahAudioDownload(
-    val reciterId: String,
+data class MemorizationSegment(
+    val id: Long = 0,
     val surahNumber: Int,
     val surahNameArabic: String,
-    val totalAyahs: Int,
-    val downloadedAyahs: Int,
-    val totalBytes: Long,
-    val status: DownloadStatus
+    val startAyah: Int,
+    val endAyah: Int,
+    val repetitionCount: Int = 3,
+    val srsLevel: Int = 0,
+    val nextReviewAtMillis: Long,
+    val lastReviewedAtMillis: Long? = null,
+    val isMemorized: Boolean = false,
+    val correctReviewsCount: Int = 0,
+    val wrongReviewsCount: Int = 0,
+    val createdAtMillis: Long
+) {
+    val ayahSpanCount: Int
+        get() = (endAyah - startAyah + 1).coerceAtLeast(1)
+}
+
+data class MemorizationDailyLog(
+    val dateEpochDay: Long,
+    val memorizedAyahsCount: Int,
+    val reviewedSegmentsCount: Int,
+    val completedRepetitionsCount: Int,
+    val updatedAtMillis: Long
+)
+
+data class MemorizationSummary(
+    val memorizedAyahsCount: Int = 0,
+    val dueForReviewAyahsCount: Int = 0,
+    val dueForReviewSegmentsCount: Int = 0,
+    val totalSegmentsCount: Int = 0
 )
 
