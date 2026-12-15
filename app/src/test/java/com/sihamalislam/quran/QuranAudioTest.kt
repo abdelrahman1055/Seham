@@ -3,18 +3,22 @@ package com.sihamalislam.quran
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.sihamalislam.quran.core.data.preferences.ReadingPreferencesRepository
 import com.sihamalislam.quran.core.database.SihamDatabase
 import com.sihamalislam.quran.core.database.entity.AudioDownloadEntity
 import com.sihamalislam.quran.core.domain.model.DownloadStatus
+import com.sihamalislam.quran.core.domain.model.ReadingFontSizePreset
 import com.sihamalislam.quran.core.domain.model.RepeatModeOption
 import com.sihamalislam.quran.features.audio.data.AudioPreferencesRepository
 import com.sihamalislam.quran.features.audio.data.QuranAudioDownloadManager
 import com.sihamalislam.quran.features.audio.data.RecitersCatalog
+import com.sihamalislam.quran.features.audio.player.QuranAudioCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -46,6 +50,8 @@ class QuranAudioTest {
 
     @Test
     fun `everyayah url builder formats 3-digit surah and ayah correctly for all reciters`() {
+        assertEquals("Alafasy_128kbps", RecitersCatalog.reciters.first().id)
+        assertEquals(200L * 1024L * 1024L, QuranAudioCache.MAX_CACHE_BYTES)
         assertEquals(
             "https://everyayah.com/data/Alafasy_128kbps/001001.mp3",
             RecitersCatalog.buildAyahUrl("Alafasy_128kbps", 1, 1)
@@ -67,12 +73,15 @@ class QuranAudioTest {
     @Test
     fun `audio preferences persist reciter speed repeat range and listening position`() = runTest {
         val repo = AudioPreferencesRepository(context)
+        assertFalse(repo.preferences.first().hasSavedListeningPosition)
+
         repo.saveReciter("Husary_128kbps")
         repo.saveListeningPosition(surahNumber = 36, ayahNumber = 12, positionMs = 4500L)
         repo.savePlaybackSpeed(1.25f)
         repo.saveRepeatConfig(RepeatModeOption.AYAH_RANGE, startAyah = 3, endAyah = 9)
 
         val prefs = repo.preferences.first()
+        assertTrue(prefs.hasSavedListeningPosition)
         assertEquals("Husary_128kbps", prefs.reciterId)
         assertEquals(36, prefs.lastSurahNumber)
         assertEquals(12, prefs.lastAyahNumber)
@@ -81,6 +90,34 @@ class QuranAudioTest {
         assertEquals(RepeatModeOption.AYAH_RANGE, prefs.repeatMode)
         assertEquals(3, prefs.rangeStartAyah)
         assertEquals(9, prefs.rangeEndAyah)
+    }
+
+    @Test
+    fun `reading preferences track saved position recent 5 distinct surahs and font presets`() = runTest {
+        val repo = ReadingPreferencesRepository(context)
+        repo.clearReadingPositions()
+
+        val initial = repo.preferences.first()
+        assertFalse(initial.hasSavedPosition)
+        assertTrue(initial.recentPositions.isEmpty())
+
+        listOf(1 to 5, 2 to 255, 18 to 10, 36 to 1, 55 to 13, 67 to 2, 2 to 286).forEachIndexed { idx, (s, a) ->
+            repo.saveReadingPosition(surahNumber = s, ayahNumber = a, timestampMillis = 1000L + idx)
+        }
+
+        val updated = repo.preferences.first()
+        assertTrue(updated.hasSavedPosition)
+        assertEquals(2, updated.position.surahNumber)
+        assertEquals(286, updated.position.ayahNumber)
+        assertEquals(5, updated.recentPositions.size)
+        assertEquals(listOf(2, 67, 55, 36, 18), updated.recentPositions.map { it.surahNumber })
+
+        repo.setFontSizePreset(ReadingFontSizePreset.LARGE)
+        assertEquals(ReadingFontSizePreset.LARGE, repo.preferences.first().fontSizePreset)
+        repo.setFontSizePreset(ReadingFontSizePreset.MEDIUM)
+
+        repo.clearReadingPositions()
+        assertFalse(repo.preferences.first().hasSavedPosition)
     }
 
     @Test

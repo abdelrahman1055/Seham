@@ -1,8 +1,6 @@
 package com.sihamalislam.quran.features.memorization
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +13,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -78,9 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sihamalislam.quran.core.design.components.QuranIntegrityHaltedScreen
 import com.sihamalislam.quran.core.design.components.RubElHizbBadge
 import com.sihamalislam.quran.core.design.components.formatAyahMarker
-import com.sihamalislam.quran.core.design.components.toArabicDigits
 import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
-import com.sihamalislam.quran.core.design.theme.AmiriFontFamily
 import com.sihamalislam.quran.core.design.theme.AmiriQuranFontFamily
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.domain.model.Ayah
@@ -174,7 +170,7 @@ private fun MemorizationContent(
         modifier = modifier
             .fillMaxSize()
             .testTag("memorization_screen"),
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
@@ -184,7 +180,9 @@ private fun MemorizationContent(
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("memorization_back_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("memorization_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -445,7 +443,7 @@ private fun MemorizationContent(
                                     )
                                 }
                                 Text(
-                                    text = "${surah.ayahCount.toArabicDigits()} ${strings.ayahUnit}",
+                                    text = "${surah.ayahCount} ${strings.ayahUnit}",
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             }
@@ -460,11 +458,18 @@ private fun MemorizationContent(
 @Composable
 private fun MemorizationStatsBanner(state: MemorizationUiState) {
     val strings = LocalAppStrings.current
+    val extended = LocalSihamExtendedColors.current
+    val accentColor = if (extended.isDarkSurface) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
     ) {
         Row(
             modifier = Modifier
@@ -477,7 +482,7 @@ private fun MemorizationStatsBanner(state: MemorizationUiState) {
                 Text(
                     text = strings.memorizedAyahsLabel(state.summary.memorizedAyahsCount),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = accentColor,
                     modifier = Modifier.testTag("mem_banner_memorized_count")
                 )
                 Text(
@@ -518,9 +523,10 @@ private fun SegmentBuilderCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -530,8 +536,9 @@ private fun SegmentBuilderCard(
                 onClick = onOpenSurahPicker,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .testTag("mem_choose_surah_button"),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(14.dp)
             ) {
                 Text(
                     text = selectedSurah?.let {
@@ -575,6 +582,7 @@ private fun SegmentBuilderCard(
                             label = { Text("${count}x") },
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .testTag("rep_chip_$count")
                         )
                     }
@@ -589,6 +597,7 @@ private fun SegmentBuilderCard(
                     onClick = onStartTalqeen,
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .testTag("mem_start_talqeen_plan_button")
                 ) {
                     Icon(
@@ -600,7 +609,9 @@ private fun SegmentBuilderCard(
                 }
                 FilledTonalButton(
                     onClick = onSaveOnly,
-                    modifier = Modifier.testTag("mem_save_plan_button")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("mem_save_plan_button")
                 ) {
                     Text(strings.addSegmentOnly)
                 }
@@ -672,13 +683,21 @@ private fun TalqeenControlCard(
     val activeAyahNum = state.activeSegmentAyahs.getOrNull(talqeen.currentAyahIndex)?.ayahNumber
         ?: state.fromAyah
 
+    val extended = LocalSihamExtendedColors.current
+    val accentColor = if (extended.isDarkSurface) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("talqeen_control_card"),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, LocalSihamExtendedColors.current.goldAccent.copy(alpha = 0.6f))
+        tonalElevation = 2.dp,
+        shadowElevation = 2.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -696,7 +715,7 @@ private fun TalqeenControlCard(
                     Icon(
                         imageVector = Icons.Rounded.GraphicEq,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = accentColor
                     )
                     Text(strings.talqeenTitle, style = MaterialTheme.typography.titleMedium)
                 }
@@ -726,7 +745,7 @@ private fun TalqeenControlCard(
             }
             if (phaseLabel != null) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
@@ -758,6 +777,7 @@ private fun TalqeenControlCard(
                         onClick = onAdvance,
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("talqeen_next_step_button")
                     ) {
                         Icon(
@@ -769,7 +789,9 @@ private fun TalqeenControlCard(
                     }
                     OutlinedButton(
                         onClick = onStop,
-                        modifier = Modifier.testTag("talqeen_stop_button")
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("talqeen_stop_button")
                     ) {
                         Icon(imageVector = Icons.Rounded.Stop, contentDescription = null)
                         Spacer(modifier = Modifier.size(4.dp))
@@ -780,6 +802,7 @@ private fun TalqeenControlCard(
                         onClick = onStart,
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("talqeen_start_button")
                     ) {
                         Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
@@ -793,6 +816,7 @@ private fun TalqeenControlCard(
                 onClick = onMarkMemorized,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .testTag("mark_segment_memorized_button")
             ) {
                 Icon(
@@ -819,10 +843,11 @@ private fun HideLevelSelectorCard(
             .testTag("hide_level_selector_card"),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(strings.hideLevelsTitle, style = MaterialTheme.typography.labelLarge)
@@ -835,7 +860,9 @@ private fun HideLevelSelectorCard(
                     FilterChip(
                         selected = selectedLevel == level,
                         onClick = { onSelectLevel(level) },
-                        modifier = Modifier.testTag("hide_level_${level.name.lowercase()}"),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("hide_level_${level.name.lowercase()}"),
                         label = { Text(strings.hideLevelLabel(level)) }
                     )
                 }
@@ -870,7 +897,8 @@ private fun PracticeAyahCard(
             .testTag("mem_ayah_card_${ayah.ayahNumber}"),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
     ) {
         Row(
             modifier = Modifier
@@ -916,6 +944,7 @@ private fun SegmentReviewCard(
     onDelete: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val extended = LocalSihamExtendedColors.current
     val intervalDays = SpacedRepetitionScheduler.intervalDaysForLevel(segment.srsLevel)
     val intervalText = strings.intervalLabel(intervalDays)
 
@@ -924,11 +953,9 @@ private fun SegmentReviewCard(
             .fillMaxWidth()
             .testTag("review_segment_${segment.id}"),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = if (isDue) 1.5.dp else 1.dp,
-            color = if (isDue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-        )
+        color = if (isDue) extended.selectedAyahSurface else MaterialTheme.colorScheme.surface,
+        tonalElevation = if (isDue) 2.dp else 1.dp,
+        shadowElevation = 1.dp
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -942,7 +969,7 @@ private fun SegmentReviewCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "${strings.surahWord} ${segment.surahNameArabic} (${segment.startAyah} - ${segment.endAyah})",
-                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = AmiriFontFamily, fontSize = 20.sp)
+                        style = MaterialTheme.typography.titleMedium
                     )
                     Text(
                         text = "${if (segment.isMemorized) strings.memorizedStatus else strings.inProgressStatus} • $intervalText • ${segment.repetitionCount}x",
@@ -950,7 +977,10 @@ private fun SegmentReviewCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = onDelete) {
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(48.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Delete,
                         contentDescription = strings.deleteLabel,
@@ -965,12 +995,14 @@ private fun SegmentReviewCard(
             ) {
                 OutlinedButton(
                     onClick = onPractice,
-                    modifier = Modifier.testTag("segment_practice_${segment.id}")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("segment_practice_${segment.id}")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.School,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.size(4.dp))
                     Text(strings.practiceNow)
@@ -979,6 +1011,7 @@ private fun SegmentReviewCard(
                     onClick = onCorrect,
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .testTag("review_correct_${segment.id}"),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
@@ -988,12 +1021,13 @@ private fun SegmentReviewCard(
                     onClick = onWrong,
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .testTag("review_wrong_${segment.id}")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.error
                     )
                     Spacer(modifier = Modifier.size(2.dp))

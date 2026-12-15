@@ -24,16 +24,34 @@ val CairoFontFamily = FontFamily(
 )
 
 val SihamTypography = Typography(
-    displaySmall = TextStyle(
-        fontFamily = AmiriFontFamily,
-        fontWeight = FontWeight.Normal,
+    displayLarge = TextStyle(
+        fontFamily = CairoFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
-        lineHeight = 42.sp
+        lineHeight = 44.sp
+    ),
+    displayMedium = TextStyle(
+        fontFamily = CairoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 38.sp
+    ),
+    displaySmall = TextStyle(
+        fontFamily = CairoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 26.sp,
+        lineHeight = 36.sp
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = CairoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        lineHeight = 34.sp
     ),
     headlineMedium = TextStyle(
         fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
+        fontSize = 22.sp,
         lineHeight = 32.sp
     ),
     headlineSmall = TextStyle(
@@ -54,6 +72,12 @@ val SihamTypography = Typography(
         fontSize = 16.sp,
         lineHeight = 24.sp
     ),
+    titleSmall = TextStyle(
+        fontFamily = CairoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 15.sp,
+        lineHeight = 22.sp
+    ),
     bodyLarge = TextStyle(
         fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Normal,
@@ -63,8 +87,14 @@ val SihamTypography = Typography(
     bodyMedium = TextStyle(
         fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp
+    ),
+    bodySmall = TextStyle(
+        fontFamily = CairoFontFamily,
+        fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 21.sp
+        lineHeight = 20.sp
     ),
     labelLarge = TextStyle(
         fontFamily = CairoFontFamily,
@@ -75,13 +105,13 @@ val SihamTypography = Typography(
     labelMedium = TextStyle(
         fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp
+        fontSize = 14.sp,
+        lineHeight = 20.sp
     ),
     labelSmall = TextStyle(
         fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp
+        fontSize = 14.sp,
+        lineHeight = 20.sp
     )
 )

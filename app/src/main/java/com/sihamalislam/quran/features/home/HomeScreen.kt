@@ -1,6 +1,5 @@
 package com.sihamalislam.quran.features.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,10 +12,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,11 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
@@ -41,18 +38,18 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,23 +68,20 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sihamalislam.quran.core.design.components.QuranIntegrityHaltedScreen
 import com.sihamalislam.quran.core.design.components.RubElHizbBadge
-import com.sihamalislam.quran.core.design.components.toArabicDigits
 import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
-import com.sihamalislam.quran.core.design.theme.AmiriFontFamily
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.design.theme.SihamPalette
-import com.sihamalislam.quran.core.domain.model.Bookmark
-import com.sihamalislam.quran.core.domain.model.JuzInfo
 import com.sihamalislam.quran.core.domain.model.MemorizationSummary
 import com.sihamalislam.quran.core.domain.model.QuranDatasetMeta
 import com.sihamalislam.quran.core.domain.model.QuranIntegrityState
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
-import com.sihamalislam.quran.core.domain.model.Surah
+import com.sihamalislam.quran.core.domain.model.RecentReadingPosition
 
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
     onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    onOpenSurahs: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAudio: () -> Unit,
     onOpenMemorization: () -> Unit = {},
@@ -131,12 +126,11 @@ fun HomeScreen(
                 state = state,
                 meta = integrity.meta,
                 onOpenReader = onOpenReader,
+                onOpenSurahs = onOpenSurahs,
                 onOpenSearch = onOpenSearch,
                 onOpenAudio = onOpenAudio,
                 onOpenMemorization = onOpenMemorization,
                 onOpenSettings = onOpenSettings,
-                onSelectTab = viewModel::selectTab,
-                onFilterChange = viewModel::updateQuickFilter,
                 onIncrementWird = viewModel::incrementDailyWirdPage,
                 onCycleTheme = viewModel::cycleThemeMode,
                 modifier = modifier
@@ -145,31 +139,111 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeSuccessContent(
     state: HomeUiState,
     meta: QuranDatasetMeta,
     onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    onOpenSurahs: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAudio: () -> Unit,
     onOpenMemorization: () -> Unit,
     onOpenSettings: () -> Unit,
-    onSelectTab: (HomeIndexTab) -> Unit,
-    onFilterChange: (String) -> Unit,
     onIncrementWird: () -> Unit,
     onCycleTheme: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showIntegrityDialog by remember { mutableStateOf(false) }
-    val extended = LocalSihamExtendedColors.current
     val strings = LocalAppStrings.current
+    val extended = LocalSihamExtendedColors.current
+    val recentThree = remember(state.preferences.recentPositions) {
+        state.preferences.recentPositions.take(3)
+    }
 
     Scaffold(
         modifier = modifier
             .fillMaxSize()
             .testTag("home_screen"),
-        contentWindowInsets = WindowInsets.safeDrawing,
-        containerColor = MaterialTheme.colorScheme.background
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = strings.appTitle,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = if (extended.isDarkSurface) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                        AssistChip(
+                            onClick = { showIntegrityDialog = true },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("integrity_badge_chip"),
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Shield,
+                                    contentDescription = "حالة سلامة المصحف",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = if (extended.isDarkSurface) {
+                                        MaterialTheme.colorScheme.secondary
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = "${meta.ayahCount} آية",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = onCycleTheme,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("home_theme_toggle_button")
+                    ) {
+                        Icon(
+                            imageVector = if (state.preferences.themeMode == ReadingThemeMode.LIGHT) {
+                                Icons.Rounded.LightMode
+                            } else {
+                                Icons.Rounded.DarkMode
+                            },
+                            contentDescription = "تبديل المظهر",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("home_open_settings_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = strings.settingsContentDesc,
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                }
+            )
+        }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -180,35 +254,83 @@ private fun HomeSuccessContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 760.dp),
+                    .widthIn(max = 760.dp)
+                    .testTag("home_lazy_list"),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                item {
-                    HomeTopHeader(
-                        themeMode = state.preferences.themeMode,
-                        meta = meta,
-                        onCycleTheme = onCycleTheme,
-                        onOpenSettings = onOpenSettings,
-                        onShowIntegrityDetails = { showIntegrityDialog = true }
-                    )
+                // Only show Continue Reading card when a position was actually saved; zero empty space otherwise
+                if (state.preferences.hasSavedPosition) {
+                    item(key = "continue_reading_card") {
+                        ContinueReadingHeroCard(
+                            surahName = state.lastSurahName,
+                            surahNumber = state.preferences.position.surahNumber,
+                            ayahNumber = state.preferences.position.ayahNumber,
+                            onContinueClick = {
+                                onOpenReader(
+                                    state.preferences.position.surahNumber,
+                                    state.preferences.position.ayahNumber
+                                )
+                            }
+                        )
+                    }
                 }
 
-                item {
-                    ContinueReadingHeroCard(
-                        surahName = state.lastSurahName,
-                        surahNumber = state.preferences.position.surahNumber,
-                        ayahNumber = state.preferences.position.ayahNumber,
-                        onContinueClick = {
-                            onOpenReader(
-                                state.preferences.position.surahNumber,
-                                state.preferences.position.ayahNumber
+                // Shortcut for the last 3 Surahs opened
+                if (recentThree.isNotEmpty()) {
+                    item(key = "recent_three_surahs") {
+                        LastThreeSurahsCard(
+                            recent = recentThree,
+                            surahNameLookup = { surahNum ->
+                                state.surahs.firstOrNull { it.number == surahNum }?.nameArabic
+                                    ?: surahNum.toString()
+                            },
+                            onOpenReader = onOpenReader
+                        )
+                    }
+                }
+
+                // Prominent Surahs button
+                item(key = "big_surahs_button") {
+                    Button(
+                        onClick = onOpenSurahs,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp)
+                            .testTag("home_open_surahs_button"),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                            contentDescription = null,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(modifier = Modifier.size(12.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = strings.openSurahsBigButton,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = strings.openSurahsSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.88f)
                             )
                         }
-                    )
+                    }
                 }
 
-                item {
+                // Quick actions: Search & Audio Recitations
+                item(key = "home_quick_actions") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -217,161 +339,51 @@ private fun HomeSuccessContent(
                             onClick = onOpenSearch,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .heightIn(min = 54.dp)
                                 .testTag("home_open_search_button"),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(16.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Search,
                                 contentDescription = null,
                                 modifier = Modifier.padding(end = 6.dp)
                             )
-                            Text(strings.searchQuran)
+                            Text(strings.searchQuran, maxLines = 1)
                         }
                         FilledTonalButton(
                             onClick = onOpenAudio,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .heightIn(min = 54.dp)
                                 .testTag("home_open_audio_button"),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(16.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.GraphicEq,
                                 contentDescription = null,
                                 modifier = Modifier.padding(end = 6.dp)
                             )
-                            Text(strings.audioRecitations)
+                            Text(strings.audioRecitations, maxLines = 1)
                         }
                     }
                 }
 
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        DailyWirdCard(
-                            completed = state.preferences.dailyWirdCompletedPages,
-                            target = state.preferences.dailyWirdTargetPages,
-                            percent = state.wirdPercentage,
-                            onIncrement = onIncrementWird,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MemorizationSummaryCard(
-                            summary = state.memorizationSummary,
-                            onClick = onOpenMemorization,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                // Memorization Progress (real DB stats)
+                item(key = "home_memorization_card") {
+                    MemorizationSummaryCard(
+                        summary = state.memorizationSummary,
+                        onClick = onOpenMemorization
+                    )
                 }
 
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TabRow(
-                            selectedTabIndex = state.selectedTab.ordinal,
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                        ) {
-                            HomeIndexTab.entries.forEach { tab ->
-                                val title = when (tab) {
-                                    HomeIndexTab.SURAHS -> strings.tabSurahs
-                                    HomeIndexTab.JUZS -> strings.tabJuzs
-                                    HomeIndexTab.BOOKMARKS -> strings.tabBookmarks
-                                }
-                                Tab(
-                                    selected = state.selectedTab == tab,
-                                    onClick = { onSelectTab(tab) },
-                                    modifier = Modifier.testTag("home_tab_${tab.name.lowercase()}"),
-                                    text = {
-                                        Text(
-                                            text = title,
-                                            style = MaterialTheme.typography.labelLarge
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        if (state.selectedTab == HomeIndexTab.SURAHS) {
-                            OutlinedTextField(
-                                value = state.quickFilterQuery,
-                                onValueChange = onFilterChange,
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("surah_quick_filter_input"),
-                                shape = RoundedCornerShape(14.dp),
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FilterList,
-                                        contentDescription = strings.quickFilterPlaceholder
-                                    )
-                                },
-                                placeholder = {
-                                    Text(strings.quickFilterPlaceholder)
-                                }
-                            )
-                        }
-                    }
-                }
-
-                when (state.selectedTab) {
-                    HomeIndexTab.SURAHS -> {
-                        if (state.filteredSurahs.isEmpty()) {
-                            item {
-                                EmptyIndexMessage(message = strings.emptyFilterMsg)
-                            }
-                        } else {
-                            items(
-                                items = state.filteredSurahs,
-                                key = { "surah_${it.number}" }
-                            ) { surah ->
-                                SurahIndexCard(
-                                    surah = surah,
-                                    goldColor = extended.goldAccent,
-                                    onClick = { onOpenReader(surah.number, 1) }
-                                )
-                            }
-                        }
-                    }
-
-                    HomeIndexTab.JUZS -> {
-                        items(
-                            items = state.juzIndex,
-                            key = { "juz_${it.juzNumber}" }
-                        ) { juz ->
-                            JuzIndexCard(
-                                juz = juz,
-                                goldColor = extended.goldAccent,
-                                onClick = { onOpenReader(juz.startSurah, juz.startAyah) }
-                            )
-                        }
-                    }
-
-                    HomeIndexTab.BOOKMARKS -> {
-                        if (state.bookmarks.isEmpty()) {
-                            item {
-                                EmptyIndexMessage(
-                                    message = strings.emptyBookmarksMsg
-                                )
-                            }
-                        } else {
-                            items(
-                                items = state.bookmarks,
-                                key = { "bookmark_${it.surahNumber}_${it.ayahNumber}" }
-                            ) { bookmark ->
-                                BookmarkIndexCard(
-                                    bookmark = bookmark,
-                                    onClick = {
-                                        onOpenReader(bookmark.surahNumber, bookmark.ayahNumber)
-                                    }
-                                )
-                            }
-                        }
-                    }
+                // Daily Wird Progress
+                item(key = "home_wird_card") {
+                    DailyWirdCard(
+                        completed = state.preferences.dailyWirdCompletedPages,
+                        target = state.preferences.dailyWirdTargetPages,
+                        percent = state.wirdPercentage,
+                        onIncrement = onIncrementWird
+                    )
                 }
             }
         }
@@ -398,110 +410,29 @@ private fun HomeSuccessContent(
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        "عدد السور: ${meta.surahCount.toArabicDigits()} • الآيات: ${meta.ayahCount.toArabicDigits()}",
+                        "عدد السور: ${meta.surahCount} • الآيات: ${meta.ayahCount}",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        "إصدار القاعدة: ${meta.databaseVersion.toArabicDigits()}",
+                        "إصدار القاعدة: ${meta.databaseVersion}",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
                         "بصمة SHA-256 (النص العثماني):\n${meta.sha256Uthmani}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showIntegrityDialog = false }) {
+                TextButton(
+                    onClick = { showIntegrityDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("إغلاق")
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun HomeTopHeader(
-    themeMode: ReadingThemeMode,
-    meta: QuranDatasetMeta,
-    onCycleTheme: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onShowIntegrityDetails: () -> Unit
-) {
-    val strings = LocalAppStrings.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column {
-            Text(
-                text = strings.appTitle,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            AssistChip(
-                onClick = onShowIntegrityDetails,
-                modifier = Modifier.testTag("integrity_badge_chip"),
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = "حالة سلامة المصحف",
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                },
-                label = {
-                    Text(
-                        text = "${strings.verifiedBadgePrefix} • ${meta.ayahCount.toArabicDigits()} ${strings.ayahUnit}",
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            )
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.testTag("home_open_settings_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = strings.settingsContentDesc,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                IconButton(
-                    onClick = onCycleTheme,
-                    modifier = Modifier.testTag("home_theme_toggle_button")
-                ) {
-                    Icon(
-                        imageVector = if (themeMode == ReadingThemeMode.LIGHT) {
-                            Icons.Rounded.LightMode
-                        } else {
-                            Icons.Rounded.DarkMode
-                        },
-                        contentDescription = "تبديل المظهر (${themeMode.arabicLabel})",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -512,15 +443,16 @@ private fun ContinueReadingHeroCard(
     ayahNumber: Int,
     onContinueClick: () -> Unit
 ) {
-    val extended = LocalSihamExtendedColors.current
     val strings = LocalAppStrings.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onContinueClick)
             .testTag("continue_reading_card"),
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, extended.goldAccent.copy(alpha = 0.55f))
+        shape = RoundedCornerShape(16.dp),
+        tonalElevation = 2.dp,
+        shadowElevation = 2.dp
     ) {
         Box(
             modifier = Modifier
@@ -529,7 +461,7 @@ private fun ContinueReadingHeroCard(
                     Brush.linearGradient(
                         colors = listOf(
                             SihamPalette.Emerald900,
-                            SihamPalette.Emerald700
+                            SihamPalette.PrimaryEmerald
                         )
                     )
                 )
@@ -543,28 +475,25 @@ private fun ContinueReadingHeroCard(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = strings.lastReadingLabel,
+                            text = strings.continueWhereLeftOffTitle,
                             style = MaterialTheme.typography.labelLarge,
                             color = SihamPalette.Gold200
                         )
                         Text(
                             text = "${strings.surahWord} $surahName",
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontFamily = AmiriFontFamily,
-                                fontSize = 30.sp
-                            ),
-                            color = SihamPalette.Ivory50
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Color.White
                         )
                         Text(
-                            text = "${strings.surahWord} ${surahNumber.toArabicDigits()} • ${strings.ayahWord} ${ayahNumber.toArabicDigits()}",
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "${strings.ayahWord} $ayahNumber",
+                            style = MaterialTheme.typography.bodyLarge,
                             color = SihamPalette.Emerald100
                         )
                     }
                     RubElHizbBadge(
                         number = surahNumber,
-                        size = 54.dp,
-                        borderColor = SihamPalette.Gold400,
+                        size = 52.dp,
+                        borderColor = SihamPalette.AccentGold,
                         fillColor = SihamPalette.Emerald800,
                         textColor = SihamPalette.Gold200
                     )
@@ -574,11 +503,12 @@ private fun ContinueReadingHeroCard(
                     onClick = onContinueClick,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .testTag("continue_reading_button"),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SihamPalette.Gold500,
-                        contentColor = SihamPalette.Emerald900
+                        containerColor = SihamPalette.AccentGold,
+                        contentColor = SihamPalette.LightInk
                     )
                 ) {
                     Icon(
@@ -597,6 +527,84 @@ private fun ContinueReadingHeroCard(
 }
 
 @Composable
+private fun LastThreeSurahsCard(
+    recent: List<RecentReadingPosition>,
+    surahNameLookup: (Int) -> String,
+    onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_recent_3_surahs"),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.History,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = strings.lastThreeSurahsTitle,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                recent.forEach { item ->
+                    val name = surahNameLookup(item.surahNumber)
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 56.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onOpenReader(item.surahNumber, item.ayahNumber) }
+                            .testTag("home_recent_surah_${item.surahNumber}"),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "سورة $name",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "آية ${item.ayahNumber}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun DailyWirdCard(
     completed: Int,
     target: Int,
@@ -605,15 +613,17 @@ private fun DailyWirdCard(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val extended = LocalSihamExtendedColors.current
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -626,9 +636,9 @@ private fun DailyWirdCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "${percent.toArabicDigits()}٪",
+                    text = "$percent%",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    color = if (extended.isDarkSurface) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
                 )
             }
             LinearProgressIndicator(
@@ -646,20 +656,20 @@ private fun DailyWirdCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${completed.toArabicDigits()} / ${target.toArabicDigits()} صفحات",
+                    text = "$completed / $target صفحات",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 IconButton(
                     onClick = onIncrement,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .testTag("increment_wird_button")
                 ) {
                     Icon(
                         imageVector = if (completed >= target) Icons.Rounded.CheckCircle else Icons.Rounded.Add,
                         contentDescription = "تسجيل قراءة صفحة من الورد",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = if (extended.isDarkSurface) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -674,17 +684,20 @@ private fun MemorizationSummaryCard(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val extended = LocalSihamExtendedColors.current
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .testTag("home_memorization_card"),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -701,18 +714,18 @@ private fun MemorizationSummaryCard(
                     imageVector = Icons.Rounded.School,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
             Text(
                 text = strings.memorizedAyahsLabel(summary.memorizedAyahsCount),
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = if (extended.isDarkSurface) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.testTag("home_memorized_ayahs_text")
             )
             Text(
                 text = strings.dueTodayLabel(summary.dueForReviewAyahsCount),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = if (summary.dueForReviewAyahsCount > 0) {
                     MaterialTheme.colorScheme.secondary
                 } else {
@@ -723,175 +736,5 @@ private fun MemorizationSummaryCard(
                 modifier = Modifier.testTag("home_due_ayahs_text")
             )
         }
-    }
-}
-
-@Composable
-private fun SurahIndexCard(
-    surah: Surah,
-    goldColor: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .testTag("surah_card_${surah.number}"),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                RubElHizbBadge(
-                    number = surah.number,
-                    size = 42.dp,
-                    borderColor = goldColor
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "سورة ${surah.nameArabic}",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = AmiriFontFamily,
-                            fontSize = 21.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${surah.revelationType.arabicLabel} • ${surah.ayahCount.toArabicDigits()} آية • صفحة ${surah.startPage.toArabicDigits()}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Text(
-                text = "ج ${surah.startJuz.toArabicDigits()}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-}
-
-@Composable
-private fun JuzIndexCard(
-    juz: JuzInfo,
-    goldColor: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .testTag("juz_card_${juz.juzNumber}"),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                RubElHizbBadge(
-                    number = juz.juzNumber,
-                    size = 42.dp,
-                    borderColor = goldColor
-                )
-                Column {
-                    Text(
-                        text = "الجزء ${juz.juzNumber.toArabicDigits()}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "يبدأ من سورة ${juz.startSurahName} • آية ${juz.startAyah.toArabicDigits()}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Text(
-                text = "صفحة ${juz.startPage.toArabicDigits()}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-}
-
-@Composable
-private fun BookmarkIndexCard(
-    bookmark: Bookmark,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .testTag("bookmark_card_${bookmark.surahNumber}_${bookmark.ayahNumber}"),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Bookmark,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary
-            )
-            Column {
-                Text(
-                    text = "سورة ${bookmark.surahNameArabic}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "الآية ${bookmark.ayahNumber.toArabicDigits()}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyIndexMessage(message: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(20.dp)
-        )
     }
 }

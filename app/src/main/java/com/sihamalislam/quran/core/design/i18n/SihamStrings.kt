@@ -87,7 +87,55 @@ data class SihamStrings(
     val developerEmailLabel: String,
     val developerEmailValue: String,
     val backContentDesc: String,
-    val settingsContentDesc: String
+    val settingsContentDesc: String,
+    // Phase 5: Inline Reader Audio, Tafsir & Settings
+    val readerNowPlaying: String,
+    val readerPausedLabel: String,
+    val readerBufferingLabel: String,
+    val playAyahLabel: String,
+    val pauseAyahLabel: String,
+    val prevAyahLabel: String,
+    val nextAyahLabel: String,
+    val repeatAyahLabel: String,
+    val closeMiniPlayerLabel: String,
+    val ayahToolsLabel: String,
+    val retryLabel: String,
+    val tafsirMuyassarTitle: String,
+    val tafsirLoadingText: String,
+    val copyTafsirButton: String,
+    val shareTafsirButton: String,
+    val closeSheetButton: String,
+    val tafsirCopiedSnackbar: String,
+    val tafsirNotFoundMessage: String,
+    val tafsirLoadErrorMessage: String,
+    val tafsirAttributionLine: String,
+    val ayahToolsSectionTitle: String,
+    val reciterAndReaderSection: String,
+    val chooseReciterLabel: String,
+    val tapToPlayTitle: String,
+    val tapToPlaySubtitle: String,
+    val aboutAppSectionTitle: String,
+    val aboutAppBody: String,
+    val offlineRecitationMessage: String,
+    val playSurahLabel: String,
+    val pauseSurahLabel: String,
+    val resumeSurahLabel: String,
+    // Wave B & C: Continue Reading, 4-tab Navigation & 3 Font Presets
+    val continueWhereLeftOffTitle: String,
+    val recentPositionsTitle: String,
+    val lastThreeSurahsTitle: String,
+    val openSurahsBigButton: String,
+    val openSurahsSubtitle: String,
+    val bookmarkPositionButton: String,
+    val positionSavedSnackbar: String,
+    val navHome: String,
+    val navSurahs: String,
+    val navMemorization: String,
+    val navSettings: String,
+    val fontSizeSectionTitle: String,
+    val fontSizeSmallLabel: String,
+    val fontSizeMediumLabel: String,
+    val fontSizeLargeLabel: String
 ) {
     fun hideLevelLabel(level: AyahHideLevel): String =
         if (isEnglish) level.englishLabel else level.arabicLabel
@@ -100,7 +148,12 @@ data class SihamStrings(
             ReadingThemeMode.WARM_NIGHT -> "Warm Night"
         }
     } else {
-        mode.arabicLabel
+        when (mode) {
+            ReadingThemeMode.SYSTEM -> "تلقائي (النظام)"
+            ReadingThemeMode.LIGHT -> "فاتح"
+            ReadingThemeMode.DARK -> "داكن"
+            ReadingThemeMode.WARM_NIGHT -> "ليلي دافئ"
+        }
     }
 
     fun intervalLabel(days: Int): String = if (isEnglish) {
@@ -113,7 +166,7 @@ data class SihamStrings(
     } else {
         when (days) {
             1 -> "يوم"
-            3 -> "٣ أيام"
+            3 -> "3 أيام"
             7 -> "أسبوع"
             else -> "شهر"
         }
@@ -125,10 +178,10 @@ val ArabicEgStrings = SihamStrings(
     appTitle = "سهام الإسلام",
     verifiedBadgePrefix = "نص موثق",
     ayahUnit = "آية",
-    lastReadingLabel = "آخر موضع للقراءة",
+    lastReadingLabel = "كمّل من حيث وقفت",
     surahWord = "سورة",
     ayahWord = "الآية",
-    continueReading = "استكمال القراءة",
+    continueReading = "كمّل القراءة",
     searchQuran = "البحث في القرآن",
     audioRecitations = "التلاوات الصوتية",
     dailyWird = "الورد اليومي",
@@ -195,12 +248,58 @@ val ArabicEgStrings = SihamStrings(
     privacySectionTitle = "الخصوصية ومصدر المصحف",
     privacyNoticeBody = "النص القرآني من مصحف المدينة الموثق داخل التطبيق (أوفلاين بالكامل). كل بيانات الحفظ والمراجعة بتتحفظ على موبايلك فقط من غير أي تتبع أو سيرفرات.",
     developerSectionTitle = "عن المطوّر",
-    developerNameLabel = "الاسم",
-    developerNameValue = "عبدالرحمن سامي",
+    developerNameLabel = "المطور",
+    developerNameValue = "Abdelrahman Samy",
     developerEmailLabel = "البريد الإلكتروني",
     developerEmailValue = "abdelrahman1055@gmail.com",
     backContentDesc = "رجوع",
-    settingsContentDesc = "الإعدادات"
+    settingsContentDesc = "الإعدادات",
+    readerNowPlaying = "بتتشغّل دلوقتي",
+    readerPausedLabel = "متوقفة مؤقتًا",
+    readerBufferingLabel = "جارٍ التحميل...",
+    playAyahLabel = "تشغيل الآية",
+    pauseAyahLabel = "إيقاف مؤقت",
+    prevAyahLabel = "الآية اللي قبلها",
+    nextAyahLabel = "الآية اللي بعدها",
+    repeatAyahLabel = "تكرار الآية",
+    closeMiniPlayerLabel = "إغلاق المشغّل",
+    ayahToolsLabel = "التفسير وأدوات الآية",
+    retryLabel = "إعادة",
+    tafsirMuyassarTitle = "التفسير الميسر",
+    tafsirLoadingText = "جارٍ تحميل التفسير...",
+    copyTafsirButton = "نسخ",
+    shareTafsirButton = "مشاركة",
+    closeSheetButton = "إغلاق",
+    tafsirCopiedSnackbar = "تم نسخ التفسير",
+    tafsirNotFoundMessage = "التفسير غير متوفر لهذه الآية",
+    tafsirLoadErrorMessage = "تعذّر تحميل التفسير المحلي.",
+    tafsirAttributionLine = "التفسير الميسر - مجمع الملك فهد لطباعة المصحف الشريف، عبر QuranEnc",
+    ayahToolsSectionTitle = "أدوات الآية",
+    reciterAndReaderSection = "القارئ والتشغيل في القراءة",
+    chooseReciterLabel = "اختيار القارئ",
+    tapToPlayTitle = "تشغيل الآية عند الدوس",
+    tapToPlaySubtitle = "عند التفعيل يشغّل الدوس القصير التلاوة من الآية ويفتح الدوس الطويل التفسير",
+    aboutAppSectionTitle = "عن التطبيق",
+    aboutAppBody = "تطبيق «سهام الإسلام» لقراءة القرآن الكريم بالرسم العثماني مع التفسير الميسر والحفظ والتلاوات دون إنترنت.",
+    offlineRecitationMessage = "محتاج نت للتلاوة",
+    playSurahLabel = "تشغيل السورة",
+    pauseSurahLabel = "إيقاف التلاوة مؤقتًا",
+    resumeSurahLabel = "استكمال التلاوة",
+    continueWhereLeftOffTitle = "كمّل من حيث وقفت",
+    recentPositionsTitle = "آخر ما قرأت",
+    lastThreeSurahsTitle = "آخر 3 سور",
+    openSurahsBigButton = "السور",
+    openSurahsSubtitle = "تصفّح 114 سورة والأجزاء والعلامات",
+    bookmarkPositionButton = "علامة",
+    positionSavedSnackbar = "تم حفظ موضع القراءة",
+    navHome = "الرئيسية",
+    navSurahs = "السور",
+    navMemorization = "الحفظ",
+    navSettings = "الإعدادات",
+    fontSizeSectionTitle = "حجم خط الآيات",
+    fontSizeSmallLabel = "صغير",
+    fontSizeMediumLabel = "متوسط",
+    fontSizeLargeLabel = "كبير"
 )
 
 val EnglishStrings = SihamStrings(
@@ -283,7 +382,53 @@ val EnglishStrings = SihamStrings(
     developerEmailLabel = "Email",
     developerEmailValue = "abdelrahman1055@gmail.com",
     backContentDesc = "Back",
-    settingsContentDesc = "Settings"
+    settingsContentDesc = "Settings",
+    readerNowPlaying = "Playing now",
+    readerPausedLabel = "Paused",
+    readerBufferingLabel = "Loading...",
+    playAyahLabel = "Play Ayah",
+    pauseAyahLabel = "Pause",
+    prevAyahLabel = "Previous Ayah",
+    nextAyahLabel = "Next Ayah",
+    repeatAyahLabel = "Repeat Ayah",
+    closeMiniPlayerLabel = "Close player",
+    ayahToolsLabel = "Tafsir & Ayah tools",
+    retryLabel = "Retry",
+    tafsirMuyassarTitle = "Al-Tafsir Al-Muyassar",
+    tafsirLoadingText = "Loading Tafsir...",
+    copyTafsirButton = "Copy",
+    shareTafsirButton = "Share",
+    closeSheetButton = "Close",
+    tafsirCopiedSnackbar = "Tafsir copied to clipboard",
+    tafsirNotFoundMessage = "التفسير غير متوفر لهذه الآية",
+    tafsirLoadErrorMessage = "Failed to load local Tafsir file.",
+    tafsirAttributionLine = "التفسير الميسر - مجمع الملك فهد لطباعة المصحف الشريف، عبر QuranEnc",
+    ayahToolsSectionTitle = "Ayah Tools",
+    reciterAndReaderSection = "Reciter & Tap Playback",
+    chooseReciterLabel = "Select Reciter",
+    tapToPlayTitle = "Play Ayah on tap",
+    tapToPlaySubtitle = "When enabled, short tap plays recitation from the Ayah and long press opens Tafsir",
+    aboutAppSectionTitle = "About the App",
+    aboutAppBody = "Siham Al-Islam is an offline-first Uthmani Quran app with Al-Tafsir Al-Muyassar, audio recitations, and spaced repetition memorization.",
+    offlineRecitationMessage = "محتاج نت للتلاوة",
+    playSurahLabel = "Play Surah",
+    pauseSurahLabel = "Pause Recitation",
+    resumeSurahLabel = "Resume Recitation",
+    continueWhereLeftOffTitle = "Continue Where You Left Off",
+    recentPositionsTitle = "Recent Reading",
+    lastThreeSurahsTitle = "Last 3 Surahs",
+    openSurahsBigButton = "Surahs",
+    openSurahsSubtitle = "Browse 114 Surahs, Juzs & Bookmarks",
+    bookmarkPositionButton = "Bookmark",
+    positionSavedSnackbar = "Reading position saved",
+    navHome = "Home",
+    navSurahs = "Surahs",
+    navMemorization = "Memorize",
+    navSettings = "Settings",
+    fontSizeSectionTitle = "Ayah Font Size",
+    fontSizeSmallLabel = "Small",
+    fontSizeMediumLabel = "Medium",
+    fontSizeLargeLabel = "Large"
 )
 
 fun stringsFor(language: AppLanguage): SihamStrings = when (language) {

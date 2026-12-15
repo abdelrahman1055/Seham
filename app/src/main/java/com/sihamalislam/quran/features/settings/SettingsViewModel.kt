@@ -6,8 +6,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sihamalislam.quran.core.data.preferences.ReadingPreferencesRepository
 import com.sihamalislam.quran.core.domain.model.AppLanguage
+import com.sihamalislam.quran.core.domain.model.ReadingFontSizePreset
 import com.sihamalislam.quran.core.domain.model.ReadingPreferences
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
+import com.sihamalislam.quran.features.audio.data.AudioPreferences
+import com.sihamalislam.quran.features.audio.data.AudioPreferencesRepository
+import com.sihamalislam.quran.features.audio.player.QuranAudioController
 import com.sihamalislam.quran.features.memorization.notification.MemorizationReminderScheduler
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +20,9 @@ import kotlinx.coroutines.launch
 
 class SettingsViewModel(
     private val appContext: Context,
-    private val preferencesRepository: ReadingPreferencesRepository
+    private val preferencesRepository: ReadingPreferencesRepository,
+    audioPreferencesRepository: AudioPreferencesRepository,
+    private val audioController: QuranAudioController
 ) : ViewModel() {
 
     val preferences: StateFlow<ReadingPreferences> = preferencesRepository.preferences
@@ -24,6 +30,13 @@ class SettingsViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = ReadingPreferences()
+        )
+
+    val audioPreferences: StateFlow<AudioPreferences> = audioPreferencesRepository.preferences
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = AudioPreferences()
         )
 
     fun setLanguage(language: AppLanguage) {
@@ -35,6 +48,22 @@ class SettingsViewModel(
     fun setThemeMode(mode: ReadingThemeMode) {
         viewModelScope.launch {
             preferencesRepository.setThemeMode(mode)
+        }
+    }
+
+    fun setFontSizePreset(preset: ReadingFontSizePreset) {
+        viewModelScope.launch {
+            preferencesRepository.setFontSizePreset(preset)
+        }
+    }
+
+    fun selectReciter(reciterId: String) {
+        audioController.selectReciter(reciterId)
+    }
+
+    fun setTapToPlayAyahEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setTapToPlayAyahEnabled(enabled)
         }
     }
 
@@ -54,13 +83,17 @@ class SettingsViewModel(
 
     class Factory(
         private val appContext: Context,
-        private val preferencesRepository: ReadingPreferencesRepository
+        private val preferencesRepository: ReadingPreferencesRepository,
+        private val audioPreferencesRepository: AudioPreferencesRepository,
+        private val audioController: QuranAudioController
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return SettingsViewModel(
                 appContext = appContext.applicationContext,
-                preferencesRepository = preferencesRepository
+                preferencesRepository = preferencesRepository,
+                audioPreferencesRepository = audioPreferencesRepository,
+                audioController = audioController
             ) as T
         }
     }

@@ -6,6 +6,9 @@ import kotlinx.serialization.Serializable
 data object HomeRoute
 
 @Serializable
+data object SurahsRoute
+
+@Serializable
 data class ReaderRoute(
     val surahNumber: Int = 1,
     val ayahNumber: Int = 1

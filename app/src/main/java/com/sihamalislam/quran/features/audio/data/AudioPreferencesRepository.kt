@@ -22,11 +22,15 @@ data class AudioPreferences(
     val lastSurahNumber: Int = 1,
     val lastAyahNumber: Int = 1,
     val lastPositionMs: Long = 0L,
+    val lastUpdatedMillis: Long = 0L,
     val playbackSpeed: Float = 1.0f,
     val repeatMode: RepeatModeOption = RepeatModeOption.NONE,
     val rangeStartAyah: Int = 1,
     val rangeEndAyah: Int = 7
-)
+) {
+    val hasSavedListeningPosition: Boolean
+        get() = lastUpdatedMillis > 0L
+}
 
 class AudioPreferencesRepository(private val context: Context) {
 
@@ -35,6 +39,7 @@ class AudioPreferencesRepository(private val context: Context) {
         val LAST_SURAH = intPreferencesKey("audio_last_surah")
         val LAST_AYAH = intPreferencesKey("audio_last_ayah")
         val LAST_POSITION_MS = longPreferencesKey("audio_last_position_ms")
+        val LAST_UPDATED_MILLIS = longPreferencesKey("audio_last_updated_millis")
         val PLAYBACK_SPEED = floatPreferencesKey("audio_playback_speed")
         val REPEAT_MODE = stringPreferencesKey("audio_repeat_mode")
         val RANGE_START_AYAH = intPreferencesKey("audio_range_start_ayah")
@@ -48,6 +53,7 @@ class AudioPreferencesRepository(private val context: Context) {
             lastSurahNumber = (prefs[Keys.LAST_SURAH] ?: 1).coerceIn(1, 114),
             lastAyahNumber = (prefs[Keys.LAST_AYAH] ?: 1).coerceAtLeast(1),
             lastPositionMs = (prefs[Keys.LAST_POSITION_MS] ?: 0L).coerceAtLeast(0L),
+            lastUpdatedMillis = prefs[Keys.LAST_UPDATED_MILLIS] ?: 0L,
             playbackSpeed = (prefs[Keys.PLAYBACK_SPEED] ?: 1.0f).coerceIn(0.5f, 2.0f),
             repeatMode = RepeatModeOption.entries.firstOrNull { it.name == repeatName }
                 ?: RepeatModeOption.NONE,
@@ -65,6 +71,7 @@ class AudioPreferencesRepository(private val context: Context) {
             prefs[Keys.LAST_SURAH] = surahNumber.coerceIn(1, 114)
             prefs[Keys.LAST_AYAH] = ayahNumber.coerceAtLeast(1)
             prefs[Keys.LAST_POSITION_MS] = positionMs.coerceAtLeast(0L)
+            prefs[Keys.LAST_UPDATED_MILLIS] = System.currentTimeMillis()
         }
     }
 

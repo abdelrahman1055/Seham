@@ -5,6 +5,8 @@ import com.sihamalislam.quran.core.data.integrity.AndroidQuranAssetSource
 import com.sihamalislam.quran.core.data.integrity.QuranIntegrityVerifier
 import com.sihamalislam.quran.core.data.preferences.ReadingPreferencesRepository
 import com.sihamalislam.quran.core.data.repository.QuranRepository
+import com.sihamalislam.quran.core.data.tafsir.AndroidTafsirAssetSource
+import com.sihamalislam.quran.core.data.tafsir.TafsirRepository
 import com.sihamalislam.quran.core.database.SihamDatabase
 import com.sihamalislam.quran.features.audio.data.AudioPreferencesRepository
 import com.sihamalislam.quran.features.audio.data.QuranAudioDownloadManager
@@ -31,6 +33,12 @@ class AppContainer(context: Context) {
         )
     }
 
+    val tafsirRepository: TafsirRepository by lazy {
+        TafsirRepository(
+            assetSource = AndroidTafsirAssetSource(appContext.assets)
+        )
+    }
+
     val preferencesRepository: ReadingPreferencesRepository by lazy {
         ReadingPreferencesRepository(appContext)
     }
@@ -51,7 +59,8 @@ class AppContainer(context: Context) {
             context = appContext,
             quranRepository = quranRepository,
             audioPreferencesRepository = audioPreferencesRepository,
-            downloadManager = audioDownloadManager
+            downloadManager = audioDownloadManager,
+            readingPreferencesRepository = preferencesRepository
         )
     }
 

@@ -46,23 +46,9 @@ import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.domain.model.QuranIntegrityFailure
 import com.sihamalislam.quran.core.domain.model.Surah
 
-private val ARABIC_DIGITS = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
+fun Int.toArabicDigits(): String = this.toString()
 
-fun Int.toArabicDigits(): String {
-    if (this == 0) return ARABIC_DIGITS[0].toString()
-    val raw = this.toString()
-    return buildString(raw.length) {
-        for (ch in raw) {
-            if (ch in '0'..'9') {
-                append(ARABIC_DIGITS[ch - '0'])
-            } else {
-                append(ch)
-            }
-        }
-    }
-}
-
-fun formatAyahMarker(ayahNumber: Int): String = " ﴿${ayahNumber.toArabicDigits()}﴾ "
+fun formatAyahMarker(ayahNumber: Int): String = " ﴿${ayahNumber}﴾ "
 
 @Composable
 fun RubElHizbBadge(
@@ -90,7 +76,7 @@ fun RubElHizbBadge(
                 color = borderColor,
                 topLeft = topLeft,
                 size = rectSize,
-                style = Stroke(width = 2.dp.toPx())
+                style = Stroke(width = 1.5.dp.toPx())
             )
             rotate(degrees = 45f) {
                 drawRect(
@@ -102,12 +88,12 @@ fun RubElHizbBadge(
                     color = borderColor,
                     topLeft = topLeft,
                     size = rectSize,
-                    style = Stroke(width = 2.dp.toPx())
+                    style = Stroke(width = 1.5.dp.toPx())
                 )
             }
         }
         Text(
-            text = number.toArabicDigits(),
+            text = number.toString(),
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = FontWeight.Bold,
                 color = textColor
@@ -131,14 +117,11 @@ fun SurahHeaderBanner(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .border(
-                    width = 1.5.dp,
-                    color = extended.goldAccent.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(18.dp)
-                ),
+                .clip(RoundedCornerShape(16.dp)),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp
+            tonalElevation = 2.dp,
+            shadowElevation = 1.dp
         ) {
             Column(
                 modifier = Modifier
@@ -152,7 +135,7 @@ fun SurahHeaderBanner(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${surah.revelationType.arabicLabel} • ${surah.ayahCount.toArabicDigits()} آية",
+                        text = "${surah.revelationType.arabicLabel} • ${surah.ayahCount} آية",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -161,11 +144,11 @@ fun SurahHeaderBanner(
                         style = MaterialTheme.typography.displaySmall.copy(
                             fontFamily = AmiriFontFamily,
                             fontSize = 26.sp,
-                            color = MaterialTheme.colorScheme.primary
+                            color = if (extended.isDarkSurface) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
                         )
                     )
                     Text(
-                        text = "صفحة ${surah.startPage.toArabicDigits()}",
+                        text = "صفحة ${surah.startPage}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -220,10 +203,10 @@ fun QuranIntegrityHaltedScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 520.dp),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
-                tonalElevation = 3.dp
+                tonalElevation = 2.dp,
+                shadowElevation = 2.dp
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),

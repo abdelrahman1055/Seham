@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +12,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,7 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,8 +59,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
-import com.sihamalislam.quran.core.domain.model.AppLanguage
+import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
+import com.sihamalislam.quran.core.domain.model.ReadingFontSizePreset
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
+import com.sihamalislam.quran.features.audio.data.RecitersCatalog
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -69,7 +73,14 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+    val audioPrefs by viewModel.audioPreferences.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
+    val extended = LocalSihamExtendedColors.current
+    val accentColor = if (extended.isDarkSurface) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
     val context = LocalContext.current
 
     var hasNotificationPermission by remember {
@@ -95,7 +106,7 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("settings_screen"),
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
@@ -105,7 +116,9 @@ fun SettingsScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("settings_back_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("settings_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -133,39 +146,12 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Language toggle
-                item {
-                    SettingsCard(
-                        icon = Icons.Rounded.Language,
-                        title = strings.languageSection
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            AppLanguage.entries.forEach { lang ->
-                                FilterChip(
-                                    selected = prefs.appLanguage == lang,
-                                    onClick = { viewModel.setLanguage(lang) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("settings_lang_${lang.name.lowercase()}"),
-                                    label = {
-                                        Text(
-                                            if (lang == AppLanguage.ARABIC_EG) lang.arabicLabel else lang.englishLabel
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Theme selector
+                // Theme selector (System / Light / Dark / Warm Night)
                 item {
                     SettingsCard(
                         icon = Icons.Rounded.Palette,
-                        title = strings.themeSection
+                        title = strings.themeSection,
+                        accentColor = accentColor
                     ) {
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -176,10 +162,105 @@ fun SettingsScreen(
                                 FilterChip(
                                     selected = prefs.themeMode == mode,
                                     onClick = { viewModel.setThemeMode(mode) },
-                                    modifier = Modifier.testTag("settings_theme_${mode.name.lowercase()}"),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("settings_theme_${mode.name.lowercase()}"),
                                     label = { Text(strings.themeModeLabel(mode)) }
                                 )
                             }
+                        }
+                    }
+                }
+
+                // 3 Ayah Font Size Presets
+                item {
+                    SettingsCard(
+                        icon = Icons.Rounded.FormatSize,
+                        title = strings.fontSizeSectionTitle,
+                        accentColor = accentColor,
+                        modifier = Modifier.testTag("settings_font_size_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ReadingFontSizePreset.entries.forEach { preset ->
+                                val label = when (preset) {
+                                    ReadingFontSizePreset.SMALL -> strings.fontSizeSmallLabel
+                                    ReadingFontSizePreset.MEDIUM -> strings.fontSizeMediumLabel
+                                    ReadingFontSizePreset.LARGE -> strings.fontSizeLargeLabel
+                                }
+                                FilterChip(
+                                    selected = prefs.fontSizePreset == preset,
+                                    onClick = { viewModel.setFontSizePreset(preset) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("settings_font_size_${preset.name.lowercase()}"),
+                                    label = {
+                                        Text("$label (${preset.sizeSp.toInt()})")
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Reciter & Tap-to-Play Ayah in Reader
+                item {
+                    SettingsCard(
+                        icon = Icons.Rounded.GraphicEq,
+                        title = strings.reciterAndReaderSection,
+                        accentColor = accentColor,
+                        modifier = Modifier.testTag("settings_reciter_audio_card")
+                    ) {
+                        Text(
+                            text = strings.chooseReciterLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            RecitersCatalog.reciters.forEach { reciter ->
+                                FilterChip(
+                                    selected = audioPrefs.reciterId == reciter.id,
+                                    onClick = { viewModel.selectReciter(reciter.id) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("settings_reciter_${reciter.id}"),
+                                    label = { Text(reciter.nameArabic) }
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = strings.tapToPlayTitle,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = strings.tapToPlaySubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = prefs.tapToPlayAyahEnabled,
+                                onCheckedChange = viewModel::setTapToPlayAyahEnabled,
+                                modifier = Modifier.testTag("settings_tap_to_play_switch")
+                            )
                         }
                     }
                 }
@@ -188,10 +269,13 @@ fun SettingsScreen(
                 item {
                     SettingsCard(
                         icon = Icons.Rounded.NotificationsActive,
-                        title = strings.reminderSection
+                        title = strings.reminderSection,
+                        accentColor = accentColor
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -228,7 +312,7 @@ fun SettingsScreen(
 
                         if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Row(
@@ -248,7 +332,8 @@ fun SettingsScreen(
                                             notificationPermissionLauncher.launch(
                                                 Manifest.permission.POST_NOTIFICATIONS
                                             )
-                                        }
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
                                         Text(strings.grantPermission)
                                     }
@@ -267,13 +352,14 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = String.format(
+                                    Locale.US,
                                     "%02d:%02d",
                                     prefs.memorizationReminderHour,
                                     prefs.memorizationReminderMinute
                                 ),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = accentColor,
                                 modifier = Modifier.testTag("settings_reminder_time_text")
                             )
                         }
@@ -284,7 +370,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             TimePartAdjuster(
-                                label = if (strings.isEnglish) "Hour" else "الساعة",
+                                label = "الساعة",
                                 value = prefs.memorizationReminderHour,
                                 onDecrement = {
                                     val nextHour = (prefs.memorizationReminderHour + 23) % 24
@@ -306,7 +392,7 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             TimePartAdjuster(
-                                label = if (strings.isEnglish) "Min" else "الدقيقة",
+                                label = "الدقيقة",
                                 value = prefs.memorizationReminderMinute,
                                 onDecrement = {
                                     val nextMin = (prefs.memorizationReminderMinute + 45) % 60
@@ -335,7 +421,8 @@ fun SettingsScreen(
                 item {
                     SettingsCard(
                         icon = Icons.Rounded.Shield,
-                        title = strings.privacySectionTitle
+                        title = strings.privacySectionTitle,
+                        accentColor = accentColor
                     ) {
                         Text(
                             text = strings.privacyNoticeBody,
@@ -345,27 +432,53 @@ fun SettingsScreen(
                     }
                 }
 
+                // About the App & Tafsir Attribution
+                item {
+                    SettingsCard(
+                        icon = Icons.Rounded.Info,
+                        title = strings.aboutAppSectionTitle,
+                        accentColor = accentColor,
+                        modifier = Modifier.testTag("settings_about_card")
+                    ) {
+                        Text(
+                            text = strings.aboutAppBody,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        Text(
+                            text = strings.tafsirAttributionLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("about_tafsir_attribution_text")
+                        )
+                    }
+                }
+
                 // Developer Info
                 item {
                     SettingsCard(
                         icon = Icons.Rounded.Person,
                         title = strings.developerSectionTitle,
+                        accentColor = accentColor,
                         modifier = Modifier.testTag("settings_developer_card")
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(strings.developerNameLabel, style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 text = strings.developerNameValue,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = accentColor
                             )
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(strings.developerEmailLabel, style = MaterialTheme.typography.bodyMedium)
                             Text(
@@ -385,14 +498,16 @@ fun SettingsScreen(
 private fun SettingsCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
+    accentColor: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -405,7 +520,7 @@ private fun SettingsCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = accentColor,
                     modifier = Modifier.size(20.dp)
                 )
                 Text(title, style = MaterialTheme.typography.titleMedium)
@@ -426,7 +541,7 @@ private fun TimePartAdjuster(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     ) {
         Row(
@@ -445,7 +560,7 @@ private fun TimePartAdjuster(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(label, style = MaterialTheme.typography.labelSmall)
                 Text(
-                    text = String.format("%02d", value),
+                    text = String.format(Locale.US, "%02d", value),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )

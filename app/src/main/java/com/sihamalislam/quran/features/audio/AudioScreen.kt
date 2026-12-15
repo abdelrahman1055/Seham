@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -79,7 +80,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sihamalislam.quran.core.design.components.QuranIntegrityHaltedScreen
 import com.sihamalislam.quran.core.design.components.RubElHizbBadge
 import com.sihamalislam.quran.core.design.components.formatAyahMarker
-import com.sihamalislam.quran.core.design.components.toArabicDigits
 import com.sihamalislam.quran.core.design.theme.AmiriQuranFontFamily
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.domain.model.Ayah
@@ -89,6 +89,7 @@ import com.sihamalislam.quran.core.domain.model.RepeatModeOption
 import com.sihamalislam.quran.core.domain.model.SurahAudioDownload
 import com.sihamalislam.quran.features.audio.data.RecitersCatalog
 import com.sihamalislam.quran.features.audio.player.AudioPlaybackState
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -197,7 +198,9 @@ private fun AudioScreenContent(
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("audio_back_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("audio_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -226,7 +229,9 @@ private fun AudioScreenContent(
                 actions = {
                     IconButton(
                         onClick = { showDownloadsManager = true },
-                        modifier = Modifier.testTag("open_downloads_manager_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("open_downloads_manager_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.FolderDelete,
@@ -278,7 +283,9 @@ private fun AudioScreenContent(
                                 FilterChip(
                                     selected = state.playback.reciterId == reciter.id,
                                     onClick = { onSelectReciter(reciter.id) },
-                                    modifier = Modifier.testTag("reciter_chip_${reciter.id}"),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("reciter_chip_${reciter.id}"),
                                     label = { Text(reciter.nameArabic) }
                                 )
                             }
@@ -340,7 +347,7 @@ private fun AudioScreenContent(
                 val exactness = if (prompt.estimate.isExact) "الحجم الدقيق" else "الحجم التقديري"
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("القارئ: ${prompt.reciter.nameArabic}")
-                    Text("عدد الآيات: ${prompt.surah.ayahCount.toArabicDigits()}")
+                    Text("عدد الآيات: ${prompt.surah.ayahCount}")
                     Text("$exactness: $sizeLabel", fontWeight = FontWeight.Bold)
                     Text(
                         "المصدر: everyayah.com (للاستماع الشخصي غير التجاري أوفلاين داخل التطبيق).",
@@ -502,7 +509,7 @@ private fun AudioScreenContent(
                                     RubElHizbBadge(number = surah.number, size = 32.dp)
                                     Text("سورة ${surah.nameArabic}", style = MaterialTheme.typography.titleMedium)
                                 }
-                                Text("${surah.ayahCount.toArabicDigits()} آية", style = MaterialTheme.typography.labelMedium)
+                                Text("${surah.ayahCount} آية", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -564,7 +571,9 @@ private fun AudioScreenContent(
                                     }
                                     IconButton(
                                         onClick = { onDeleteDownload(dl.reciterId, dl.surahNumber) },
-                                        modifier = Modifier.testTag("delete_download_${dl.surahNumber}")
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("delete_download_${dl.surahNumber}")
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Delete,
@@ -594,11 +603,18 @@ private fun SurahAudioControlsCard(
     onDeleteDownload: () -> Unit,
     onDismissError: () -> Unit
 ) {
+    val extended = LocalSihamExtendedColors.current
+    val accentColor = if (extended.isDarkSurface) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -616,13 +632,15 @@ private fun SurahAudioControlsCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "سورة ${playback.currentSurahName} • آية ${playback.currentAyahNumber.toArabicDigits()}",
+                        text = "سورة ${playback.currentSurahName} • آية ${playback.currentAyahNumber}",
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
                 FilledTonalButton(
                     onClick = onResumeSaved,
-                    modifier = Modifier.testTag("resume_audio_button")
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("resume_audio_button")
                 ) {
                     Text("استكمال")
                 }
@@ -638,7 +656,7 @@ private fun SurahAudioControlsCard(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text = "جارٍ التحميل: ${download.downloadedAyahs.toArabicDigits()} / ${download.totalAyahs.toArabicDigits()} آية",
+                        text = "جارٍ التحميل: ${download.downloadedAyahs} / ${download.totalAyahs} آية",
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -656,15 +674,18 @@ private fun SurahAudioControlsCard(
                             Icon(
                                 imageVector = Icons.Rounded.CloudDone,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = accentColor
                             )
                             Text(
                                 text = "متاحة أوفلاين (${formatBytesReadable(download.totalBytes)})",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                color = accentColor
                             )
                         }
-                        TextButton(onClick = onDeleteDownload) {
+                        TextButton(
+                            onClick = onDeleteDownload,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("حذف", color = MaterialTheme.colorScheme.error)
                         }
                     }
@@ -676,6 +697,7 @@ private fun SurahAudioControlsCard(
                         enabled = !isEstimatingSize,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .testTag("download_surah_button")
                     ) {
                         if (isEstimatingSize) {
@@ -737,10 +759,11 @@ private fun AudioAyahCard(
             .testTag("audio_ayah_${ayah.surahNumber}_${ayah.ayahNumber}"),
         shape = RoundedCornerShape(16.dp),
         color = if (isCurrent) extended.selectedAyahSurface else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = if (isCurrent) 1.5.dp else 1.dp,
-            color = if (isCurrent) extended.goldAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
-        )
+        tonalElevation = if (isCurrent) 2.dp else 1.dp,
+        shadowElevation = 1.dp,
+        border = if (isCurrent) {
+            BorderStroke(1.dp, extended.goldAccent.copy(alpha = 0.7f))
+        } else null
     ) {
         Row(
             modifier = Modifier
@@ -788,14 +811,20 @@ fun PersistentAudioPlayerBar(
     modifier: Modifier = Modifier
 ) {
     val reciter = remember(playback.reciterId) { RecitersCatalog.findById(playback.reciterId) }
+    val extended = LocalSihamExtendedColors.current
+    val accentColor = if (extended.isDarkSurface) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("persistent_audio_bar"),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 6.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        tonalElevation = 4.dp,
+        shadowElevation = 4.dp
     ) {
         Column(
             modifier = Modifier
@@ -823,7 +852,9 @@ fun PersistentAudioPlayerBar(
                         )
                         TextButton(
                             onClick = onRetry,
-                            modifier = Modifier.testTag("audio_retry_button")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("audio_retry_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
@@ -844,7 +875,7 @@ fun PersistentAudioPlayerBar(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "سورة ${playback.currentSurahName} • آية ${playback.currentAyahNumber.toArabicDigits()}",
+                        text = "سورة ${playback.currentSurahName} • آية ${playback.currentAyahNumber}",
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1
                     )
@@ -859,7 +890,9 @@ fun PersistentAudioPlayerBar(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onOpenRepeat,
-                        modifier = Modifier.testTag("audio_repeat_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("audio_repeat_button")
                     ) {
                         Icon(
                             imageVector = if (playback.repeatMode == RepeatModeOption.SINGLE_AYAH) {
@@ -869,7 +902,7 @@ fun PersistentAudioPlayerBar(
                             },
                             contentDescription = "تكرار التلاوة",
                             tint = if (playback.repeatMode != RepeatModeOption.NONE) {
-                                MaterialTheme.colorScheme.primary
+                                accentColor
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
@@ -878,7 +911,9 @@ fun PersistentAudioPlayerBar(
 
                     IconButton(
                         onClick = onOpenSpeed,
-                        modifier = Modifier.testTag("audio_speed_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("audio_speed_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Speed,
@@ -888,7 +923,9 @@ fun PersistentAudioPlayerBar(
 
                     IconButton(
                         onClick = onPrev,
-                        modifier = Modifier.testTag("audio_prev_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("audio_prev_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SkipPrevious,
@@ -898,7 +935,9 @@ fun PersistentAudioPlayerBar(
 
                     FilledIconButton(
                         onClick = onTogglePlayPause,
-                        modifier = Modifier.testTag("audio_play_pause_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("audio_play_pause_button")
                     ) {
                         if (playback.isBuffering) {
                             CircularProgressIndicator(
@@ -916,7 +955,9 @@ fun PersistentAudioPlayerBar(
 
                     IconButton(
                         onClick = onNext,
-                        modifier = Modifier.testTag("audio_next_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("audio_next_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
@@ -930,12 +971,12 @@ fun PersistentAudioPlayerBar(
 }
 
 private fun formatBytesReadable(bytes: Long): String {
-    if (bytes <= 0L) return "٠ م.ب"
+    if (bytes <= 0L) return "0 م.ب"
     val mb = bytes / (1024.0 * 1024.0)
     return if (mb >= 1.0) {
-        String.format("%.1f م.ب", mb)
+        String.format(Locale.US, "%.1f م.ب", mb)
     } else {
         val kb = (bytes / 1024.0).coerceAtLeast(1.0)
-        String.format("%.0f ك.ب", kb)
+        String.format(Locale.US, "%.0f ك.ب", kb)
     }
 }

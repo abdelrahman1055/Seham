@@ -24,6 +24,20 @@ enum class ReadingThemeMode(val arabicLabel: String) {
     WARM_NIGHT("ليلي دافئ")
 }
 
+enum class ReadingFontSizePreset(val sizeSp: Float, val arabicLabel: String) {
+    SMALL(22f, "صغير"),
+    MEDIUM(26f, "متوسط"),
+    LARGE(32f, "كبير");
+
+    companion object {
+        fun fromSizeSp(sizeSp: Float): ReadingFontSizePreset = when {
+            sizeSp <= 23.5f -> SMALL
+            sizeSp >= 29.5f -> LARGE
+            else -> MEDIUM
+        }
+    }
+}
+
 enum class ReadingDisplayMode(val arabicLabel: String) {
     MODERN("القراءة الحديثة"),
     MADINAH_MUSHAF("مصحف المدينة")
@@ -92,6 +106,12 @@ data class ReadingPosition(
     val updatedAtMillis: Long = 0L
 )
 
+data class RecentReadingPosition(
+    val surahNumber: Int,
+    val ayahNumber: Int,
+    val updatedAtMillis: Long
+)
+
 enum class AppLanguage(val arabicLabel: String, val englishLabel: String) {
     ARABIC_EG("العربية (مصري)", "Arabic (Egyptian)"),
     ENGLISH("English", "English")
@@ -106,7 +126,8 @@ enum class AyahHideLevel(val arabicLabel: String, val englishLabel: String) {
 
 data class ReadingPreferences(
     val position: ReadingPosition = ReadingPosition(),
-    val fontSizeSp: Float = 26f,
+    val recentPositions: List<RecentReadingPosition> = emptyList(),
+    val fontSizeSp: Float = ReadingFontSizePreset.MEDIUM.sizeSp,
     val lineSpacingMultiplier: Float = 1.9f,
     val themeMode: ReadingThemeMode = ReadingThemeMode.SYSTEM,
     val displayMode: ReadingDisplayMode = ReadingDisplayMode.MODERN,
@@ -117,8 +138,15 @@ data class ReadingPreferences(
     val appLanguage: AppLanguage = AppLanguage.ARABIC_EG,
     val memorizationReminderEnabled: Boolean = false,
     val memorizationReminderHour: Int = 20,
-    val memorizationReminderMinute: Int = 0
-)
+    val memorizationReminderMinute: Int = 0,
+    val tapToPlayAyahEnabled: Boolean = true
+) {
+    val hasSavedPosition: Boolean
+        get() = position.updatedAtMillis > 0L
+
+    val fontSizePreset: ReadingFontSizePreset
+        get() = ReadingFontSizePreset.fromSizeSp(fontSizeSp)
+}
 
 data class QuranDatasetMeta(
     val databaseVersion: Int,

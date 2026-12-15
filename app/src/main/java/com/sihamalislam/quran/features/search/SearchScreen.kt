@@ -1,6 +1,5 @@
 package com.sihamalislam.quran.features.search
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,8 +12,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,7 +58,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sihamalislam.quran.core.design.components.QuranIntegrityHaltedScreen
 import com.sihamalislam.quran.core.design.components.RubElHizbBadge
 import com.sihamalislam.quran.core.design.components.formatAyahMarker
-import com.sihamalislam.quran.core.design.components.toArabicDigits
 import com.sihamalislam.quran.core.design.theme.AmiriQuranFontFamily
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.domain.model.QuranIntegrityState
@@ -133,7 +133,9 @@ private fun SearchScreenContent(
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("search_back_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("search_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -181,7 +183,9 @@ private fun SearchScreenContent(
                         if (state.query.isNotEmpty()) {
                             IconButton(
                                 onClick = { onQueryChange("") },
-                                modifier = Modifier.testTag("clear_search_button")
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("clear_search_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Clear,
@@ -205,7 +209,9 @@ private fun SearchScreenContent(
                     FilterChip(
                         selected = state.selectedSurahNumber != null,
                         onClick = { showSurahFilterSheet = true },
-                        modifier = Modifier.testTag("filter_surah_chip"),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("filter_surah_chip"),
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.FilterAlt,
@@ -222,10 +228,12 @@ private fun SearchScreenContent(
                     FilterChip(
                         selected = state.selectedJuzNumber != null,
                         onClick = { showJuzFilterSheet = true },
-                        modifier = Modifier.testTag("filter_juz_chip"),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("filter_juz_chip"),
                         label = {
                             Text(
-                                state.selectedJuzNumber?.let { "الجزء ${it.toArabicDigits()}" }
+                                state.selectedJuzNumber?.let { "الجزء $it" }
                                     ?: "تصفية بالجزء"
                             )
                         }
@@ -234,7 +242,9 @@ private fun SearchScreenContent(
                     if (state.selectedSurahNumber != null || state.selectedJuzNumber != null) {
                         TextButton(
                             onClick = onClearFilters,
-                            modifier = Modifier.testTag("clear_filters_button")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("clear_filters_button")
                         ) {
                             Text("إلغاء التصفية")
                         }
@@ -288,10 +298,16 @@ private fun SearchScreenContent(
                     }
 
                     is SearchResultState.Success -> {
+                        val extended = LocalSihamExtendedColors.current
+                        val accentColor = if (extended.isDarkSurface) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
                         Text(
-                            text = "عدد النتائج: ${resultState.results.size.toArabicDigits()} (مرتبة حسب المصحف)",
+                            text = "عدد النتائج: ${resultState.results.size} (مرتبة حسب المصحف)",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = accentColor,
                             modifier = Modifier.testTag("search_result_count")
                         )
 
@@ -372,7 +388,7 @@ private fun SearchScreenContent(
                                     RubElHizbBadge(number = surah.number, size = 32.dp)
                                     Text("سورة ${surah.nameArabic}", style = MaterialTheme.typography.titleMedium)
                                 }
-                                Text("${surah.ayahCount.toArabicDigits()} آية", style = MaterialTheme.typography.labelMedium)
+                                Text("${surah.ayahCount} آية", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -423,7 +439,7 @@ private fun SearchScreenContent(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("الجزء ${juz.juzNumber.toArabicDigits()}", style = MaterialTheme.typography.titleMedium)
+                                Text("الجزء ${juz.juzNumber}", style = MaterialTheme.typography.titleMedium)
                                 Text("من سورة ${juz.startSurahName}", style = MaterialTheme.typography.bodyMedium)
                             }
                         }
@@ -460,6 +476,7 @@ private fun SearchIdleSuggestions(
             suggestions.forEach { sample ->
                 AssistChip(
                     onClick = { onSuggestionClick(sample) },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     label = { Text(sample) }
                 )
             }
@@ -473,6 +490,11 @@ private fun SearchResultCard(
     onClick: () -> Unit
 ) {
     val extended = LocalSihamExtendedColors.current
+    val accentColor = if (extended.isDarkSurface) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -481,7 +503,8 @@ private fun SearchResultCard(
             .testTag("search_result_${item.ayah.surahNumber}_${item.ayah.ayahNumber}"),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -493,12 +516,12 @@ private fun SearchResultCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "سورة ${item.surahNameArabic} • الآية ${item.ayah.ayahNumber.toArabicDigits()}",
+                    text = "سورة ${item.surahNameArabic} • الآية ${item.ayah.ayahNumber}",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    color = accentColor
                 )
                 Text(
-                    text = "الجزء ${item.ayah.juz.toArabicDigits()} • صفحة ${item.ayah.page.toArabicDigits()}",
+                    text = "الجزء ${item.ayah.juz} • صفحة ${item.ayah.page}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

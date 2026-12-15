@@ -1,7 +1,9 @@
 package com.sihamalislam.quran.core.design.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -9,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
 
 @Immutable
@@ -24,64 +27,72 @@ data class SihamExtendedColors(
 
 val LocalSihamExtendedColors = staticCompositionLocalOf {
     SihamExtendedColors(
-        goldAccent = SihamPalette.Gold500,
+        goldAccent = SihamPalette.AccentGold,
         goldSoft = SihamPalette.Gold200,
-        ornamentBorder = SihamPalette.Beige300,
-        readingPaper = SihamPalette.Ivory50,
-        readingInk = SihamPalette.InkPrimary,
-        selectedAyahSurface = SihamPalette.Beige100,
+        ornamentBorder = SihamPalette.LightOutline,
+        readingPaper = SihamPalette.LightBackground,
+        readingInk = SihamPalette.LightInk,
+        selectedAyahSurface = SihamPalette.LightSurfaceVariant,
         isDarkSurface = false
     )
 }
 
+val SihamShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(20.dp)
+)
+
 private val LightColorScheme = lightColorScheme(
-    primary = SihamPalette.Emerald800,
-    onPrimary = SihamPalette.Ivory50,
+    primary = SihamPalette.PrimaryEmerald,
+    onPrimary = Color.White,
     primaryContainer = SihamPalette.Emerald100,
     onPrimaryContainer = SihamPalette.Emerald900,
-    secondary = SihamPalette.Gold600,
-    onSecondary = SihamPalette.Ivory50,
+    secondary = SihamPalette.AccentGold,
+    onSecondary = SihamPalette.LightInk,
     secondaryContainer = SihamPalette.Gold200,
-    onSecondaryContainer = SihamPalette.InkPrimary,
+    onSecondaryContainer = SihamPalette.LightInk,
     tertiary = SihamPalette.Emerald600,
-    background = SihamPalette.Ivory50,
-    onBackground = SihamPalette.InkPrimary,
-    surface = SihamPalette.Beige100,
-    onSurface = SihamPalette.InkPrimary,
-    surfaceVariant = SihamPalette.Beige200,
-    onSurfaceVariant = SihamPalette.InkSecondary,
-    outline = SihamPalette.Beige300,
+    background = SihamPalette.LightBackground,
+    onBackground = SihamPalette.LightInk,
+    surface = SihamPalette.LightSurface,
+    onSurface = SihamPalette.LightInk,
+    surfaceVariant = SihamPalette.LightSurfaceVariant,
+    onSurfaceVariant = SihamPalette.LightInkMuted,
+    outline = SihamPalette.LightOutline,
     error = SihamPalette.ErrorLight,
     onError = Color.White
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = SihamPalette.Emerald200,
-    onPrimary = SihamPalette.Emerald900,
-    primaryContainer = SihamPalette.Emerald700,
-    onPrimaryContainer = SihamPalette.Ivory50,
-    secondary = SihamPalette.Gold400,
-    onSecondary = SihamPalette.Night950,
-    secondaryContainer = SihamPalette.Night700,
+    primary = SihamPalette.PrimaryEmerald,
+    onPrimary = SihamPalette.DarkInk,
+    primaryContainer = Color(0xFF19493D),
+    onPrimaryContainer = SihamPalette.DarkInk,
+    secondary = SihamPalette.AccentGold,
+    onSecondary = SihamPalette.DarkBackground,
+    secondaryContainer = Color(0xFF332A14),
     onSecondaryContainer = SihamPalette.Gold200,
-    tertiary = SihamPalette.Emerald200,
-    background = SihamPalette.Night950,
-    onBackground = SihamPalette.NightInk,
-    surface = SihamPalette.Night900,
-    onSurface = SihamPalette.NightInk,
-    surfaceVariant = SihamPalette.Night800,
-    onSurfaceVariant = SihamPalette.NightInkMuted,
-    outline = SihamPalette.Night700,
+    tertiary = SihamPalette.PrimaryEmeraldDarkText,
+    background = SihamPalette.DarkBackground,
+    onBackground = SihamPalette.DarkInk,
+    surface = SihamPalette.DarkSurface,
+    onSurface = SihamPalette.DarkInk,
+    surfaceVariant = SihamPalette.DarkSurfaceVariant,
+    onSurfaceVariant = SihamPalette.DarkInkMuted,
+    outline = SihamPalette.DarkOutline,
     error = SihamPalette.ErrorDark,
-    onError = SihamPalette.Night950
+    onError = SihamPalette.DarkBackground
 )
 
 private val WarmNightColorScheme = darkColorScheme(
-    primary = SihamPalette.Gold400,
+    primary = SihamPalette.AccentGold,
     onPrimary = SihamPalette.WarmNight950,
     primaryContainer = SihamPalette.WarmNight700,
     onPrimaryContainer = SihamPalette.WarmInk,
-    secondary = SihamPalette.Gold500,
+    secondary = SihamPalette.Gold400,
     onSecondary = SihamPalette.WarmNight950,
     secondaryContainer = SihamPalette.WarmNight800,
     onSecondaryContainer = SihamPalette.Gold200,
@@ -116,25 +127,25 @@ fun SihamTheme(
 
     val extended = when (effectiveMode) {
         ReadingThemeMode.LIGHT -> SihamExtendedColors(
-            goldAccent = SihamPalette.Gold500,
+            goldAccent = SihamPalette.AccentGold,
             goldSoft = SihamPalette.Gold200,
-            ornamentBorder = SihamPalette.Beige300,
-            readingPaper = SihamPalette.Ivory50,
-            readingInk = SihamPalette.InkPrimary,
-            selectedAyahSurface = Color(0xFFEBE2CE),
+            ornamentBorder = SihamPalette.LightOutline,
+            readingPaper = SihamPalette.LightBackground,
+            readingInk = SihamPalette.LightInk,
+            selectedAyahSurface = Color(0xFFEDE5CF),
             isDarkSurface = false
         )
         ReadingThemeMode.DARK -> SihamExtendedColors(
-            goldAccent = SihamPalette.Gold400,
-            goldSoft = SihamPalette.Night700,
-            ornamentBorder = SihamPalette.Night700,
-            readingPaper = SihamPalette.Night950,
-            readingInk = SihamPalette.NightInk,
-            selectedAyahSurface = SihamPalette.Night800,
+            goldAccent = SihamPalette.AccentGold,
+            goldSoft = SihamPalette.DarkOutline,
+            ornamentBorder = SihamPalette.DarkOutline,
+            readingPaper = SihamPalette.DarkBackground,
+            readingInk = SihamPalette.DarkInk,
+            selectedAyahSurface = SihamPalette.DarkSurfaceVariant,
             isDarkSurface = true
         )
         ReadingThemeMode.WARM_NIGHT, ReadingThemeMode.SYSTEM -> SihamExtendedColors(
-            goldAccent = SihamPalette.Gold400,
+            goldAccent = SihamPalette.AccentGold,
             goldSoft = SihamPalette.WarmNight700,
             ornamentBorder = SihamPalette.WarmNight700,
             readingPaper = SihamPalette.WarmNight950,
@@ -148,6 +159,7 @@ fun SihamTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = SihamTypography,
+            shapes = SihamShapes,
             content = content
         )
     }
