@@ -5,7 +5,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.sihamalislam.quran.core.domain.model.AppLanguage
 import com.sihamalislam.quran.core.domain.model.AyahHideLevel
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
+import com.sihamalislam.quran.features.adhkar.domain.model.AdhkarCategoryType
+import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
+import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
+import com.sihamalislam.quran.features.tasbeeh.domain.model.VibrationFeedbackMode
 
 @Immutable
 data class SihamStrings(
@@ -141,7 +145,82 @@ data class SihamStrings(
     val prayerNotificationsSection: String,
     val prayerNotificationsToggleTitle: String,
     val prayerNotificationsToggleSubtitle: String,
-    val prayerNotifySelectLabel: String
+    val prayerNotifySelectLabel: String,
+    // Prayer Times & Card
+    val prayerTimesTitle: String,
+    val prayerSettingsContentDesc: String,
+    val gpsLocateContentDesc: String,
+    val gpsPermissionDeniedMsg: String,
+    val changeCityButton: String,
+    val todayPrayersDetailTitle: String,
+    val nextPrayerBadge: String,
+    val nextPrayerLabel: String,
+    val remainingInLabel: (String) -> String,
+    val qiblaShortButton: String,
+    val prayerAlertsTitle: String,
+    val prayerAlertsSubtitle: String,
+    val prayerAlertsPermissionNotice: String,
+    val allowShortButton: String,
+    val calcMethodBannerPrefix: String,
+    val asrMethodBannerPrefix: String,
+    val hijriOffsetBannerPrefix: String,
+    val hijriOffsetNone: String,
+    val hijriOffsetDays: (Int) -> String,
+    val openQiblaCompassButton: String,
+    val chooseCitySheetTitle: String,
+    val citySearchPlaceholder: String,
+    val clearContentDesc: String,
+    val noMatchingCityMsg: String,
+    val calcMethodDialogLabel: String,
+    val asrMethodDialogLabel: String,
+    val hijriOffsetDialogLabel: String,
+    val adhanAlertsSwitchLabel: String,
+    val doneButton: String,
+    // Qibla Screen
+    val qiblaTitle: String,
+    val qiblaBearingLabel: (String) -> String,
+    val distanceToKaabaLabel: String,
+    val distanceKmFormat: (Int) -> String,
+    val qiblaCalibrationWarning: String,
+    val qiblaFacingTitle: String,
+    val qiblaFacingSubtitle: String,
+    val qiblaNoSensorTitle: String,
+    val qiblaNoSensorBody: (String, String) -> String,
+    val qiblaTurnPrompt: (Boolean, Int) -> String,
+    val qiblaAlignHint: String,
+    // Adhkar Screen
+    val adhkarTitle: String,
+    val adhkarSearchTitle: String,
+    val adhkarFavoritesTitle: String,
+    val adhkarResetCategoryDesc: String,
+    val adhkarResetCategoryToast: String,
+    val adhkarResetAllDesc: String,
+    val adhkarResetAllToast: String,
+    val adhkarEmptyFavoritesMsg: String,
+    val adhkarEmptySearchMsg: String,
+    val adhkarSearchPlaceholder: String,
+    val adhkarFavoritesChip: String,
+    val adhkarCopiedToast: String,
+    val adhkarShareChooserTitle: String,
+    val adhkarFadlPrefix: String,
+    val adhkarSourcePrefix: String,
+    val adhkarDoneBadge: String,
+    val adhkarResetItemDesc: String,
+    val adhkarFavoriteDesc: String,
+    val adhkarCopyDesc: String,
+    val adhkarShareDesc: String,
+    // Tasbeeh Screen
+    val tasbeehTitle: String,
+    val tasbeehResetDesc: String,
+    val tasbeehChangeDhikrDesc: String,
+    val tasbeehTapHint: String,
+    val tasbeehCompletedCyclesLabel: String,
+    val tasbeehTotalLifetimeLabel: String,
+    val tasbeehChoosePresetTitle: String,
+    val tasbeehResetDialogTitle: String,
+    val tasbeehResetDialogBody: String,
+    val tasbeehResetCurrentBtn: String,
+    val tasbeehResetAllBtn: String
 ) {
     fun prayerName(prayer: PrayerType): String = if (isEnglish) {
         when (prayer) {
@@ -154,6 +233,64 @@ data class SihamStrings(
         }
     } else {
         prayer.arabicName
+    }
+
+    fun calculationMethodLabel(method: CalculationMethod): String = if (isEnglish) {
+        when (method) {
+            CalculationMethod.EGYPTIAN -> "Egyptian General Authority of Survey"
+            CalculationMethod.MUSLIM_WORLD_LEAGUE -> "Muslim World League"
+            CalculationMethod.UMM_AL_QURA -> "Umm Al-Qura (Makkah)"
+            CalculationMethod.KARACHI -> "Univ. of Islamic Sciences, Karachi"
+            CalculationMethod.NORTH_AMERICA -> "Islamic Society of North America (ISNA)"
+            CalculationMethod.DUBAI -> "Dubai"
+        }
+    } else {
+        method.arabicName
+    }
+
+    fun asrMethodLabel(method: AsrJuristicMethod): String = if (isEnglish) {
+        when (method) {
+            AsrJuristicMethod.STANDARD -> "Standard (Shafi'i, Maliki, Hanbali)"
+            AsrJuristicMethod.HANAFI -> "Hanafi"
+        }
+    } else {
+        method.arabicName
+    }
+
+    fun adhkarCategoryTitle(cat: AdhkarCategoryType): String = if (isEnglish) {
+        when (cat) {
+            AdhkarCategoryType.MORNING -> "Morning Adhkar"
+            AdhkarCategoryType.EVENING -> "Evening Adhkar"
+            AdhkarCategoryType.AFTER_PRAYER -> "After Prayer Adhkar"
+            AdhkarCategoryType.SLEEP -> "Sleep Adhkar"
+            AdhkarCategoryType.WAKING -> "Waking Up Adhkar"
+            AdhkarCategoryType.MISC -> "General Duas & Adhkar"
+        }
+    } else {
+        cat.titleArabic
+    }
+
+    fun adhkarCategorySubtitle(cat: AdhkarCategoryType): String = if (isEnglish) {
+        when (cat) {
+            AdhkarCategoryType.MORNING -> "Protection & blessing to start your day"
+            AdhkarCategoryType.EVENING -> "Fortress and peace for your evening"
+            AdhkarCategoryType.AFTER_PRAYER -> "Sunnah remembrance after prayer"
+            AdhkarCategoryType.SLEEP -> "Rest and protection through the night"
+            AdhkarCategoryType.WAKING -> "Gratitude upon waking up"
+            AdhkarCategoryType.MISC -> "Authentic Prophetic supplications"
+        }
+    } else {
+        cat.subtitleArabic
+    }
+
+    fun vibrationModeLabel(mode: VibrationFeedbackMode): String = if (isEnglish) {
+        when (mode) {
+            VibrationFeedbackMode.ON_EACH_TAP -> "Every Tap"
+            VibrationFeedbackMode.ON_CYCLE_ONLY -> "Cycle Only"
+            VibrationFeedbackMode.OFF -> "Off"
+        }
+    } else {
+        mode.arabicName
     }
 
     fun hideLevelLabel(level: AyahHideLevel): String =
@@ -322,7 +459,78 @@ val ArabicEgStrings = SihamStrings(
     prayerNotificationsSection = "تنبيهات مواقيت الصلاة",
     prayerNotificationsToggleTitle = "تفعيل إشعارات الأذان",
     prayerNotificationsToggleSubtitle = "إشعار محلي عند دخول وقت الصلوات الخمس حسب مدينتك",
-    prayerNotifySelectLabel = "الصلوات المفعّلة للتنبيه"
+    prayerNotifySelectLabel = "الصلوات المفعّلة للتنبيه",
+    prayerTimesTitle = "مواقيت الصلاة والتقويم",
+    prayerSettingsContentDesc = "إعدادات الحساب والتنبيهات",
+    gpsLocateContentDesc = "تحديد موقعي GPS",
+    gpsPermissionDeniedMsg = "تم رفض إذن الموقع، يمكنك اختيار مدينتك من القائمة",
+    changeCityButton = "تغيير المدينة",
+    todayPrayersDetailTitle = "مواقيت اليوم بالتفصيل",
+    nextPrayerBadge = "الصلاة القادمة",
+    nextPrayerLabel = "الصلاة القادمة",
+    remainingInLabel = { duration -> "خلال $duration" },
+    qiblaShortButton = "القبلة",
+    prayerAlertsTitle = "تنبيهات الأذان ومواقيت الصلاة",
+    prayerAlertsSubtitle = "إشعار محلي عند دخول وقت الصلوات المختارة",
+    prayerAlertsPermissionNotice = "يلزم السماح بالإشعارات لتشغيل تنبيهات الصلاة.",
+    allowShortButton = "سماح",
+    calcMethodBannerPrefix = "طريقة الحساب",
+    asrMethodBannerPrefix = "المذهب في صلاة العصر",
+    hijriOffsetBannerPrefix = "تعديل التقويم الهجري",
+    hijriOffsetNone = "بدون تعديل",
+    hijriOffsetDays = { days -> "$days يوم" },
+    openQiblaCompassButton = "فتح بوصلة اتجاه القبلة",
+    chooseCitySheetTitle = "اختر المدينة أو المحافظة",
+    citySearchPlaceholder = "ابحث باسم المدينة أو الدولة...",
+    clearContentDesc = "مسح",
+    noMatchingCityMsg = "لا توجد مدينة مطابقة لبحثك.",
+    calcMethodDialogLabel = "طريقة الحساب المعتمدة:",
+    asrMethodDialogLabel = "المذهب في صلاة العصر:",
+    hijriOffsetDialogLabel = "تعديل التقويم الهجري:",
+    adhanAlertsSwitchLabel = "تنبيهات الأذان",
+    doneButton = "تم",
+    qiblaTitle = "اتجاه القبلة الشريفة",
+    qiblaBearingLabel = { deg -> "الزاوية: $deg من الشمال" },
+    distanceToKaabaLabel = "المسافة للكعبة",
+    distanceKmFormat = { km -> "$km كم" },
+    qiblaCalibrationWarning = "تنبيه: يوجد تداخل مغناطيسي، يرجى تحريك الهاتف في الهواء في مسار رقم 8 لمعايرة البوصلة.",
+    qiblaFacingTitle = "أنت الآن باتجاه الكعبة المشرفة!",
+    qiblaFacingSubtitle = "تقبل الله صلاتك وطاعتك",
+    qiblaNoSensorTitle = "حساس البوصلة غير متوفر في هذا الجهاز",
+    qiblaNoSensorBody = { city, deg -> "اتجاه القبلة لمدينتك ($city) هو $deg درجة من الشمال الحقيقي." },
+    qiblaTurnPrompt = { turnRight, deg -> "أدر الهاتف ${if (turnRight) "يميناً" else "يساراً"} بمقدار $deg°" },
+    qiblaAlignHint = "وجّه السهم الذهبي حتى يشير إلى رمز الكعبة مباشرة",
+    adhkarTitle = "حصن المسلم والأذكار الموثقة",
+    adhkarSearchTitle = "نتائج البحث في الأذكار",
+    adhkarFavoritesTitle = "الأذكار المفضلة",
+    adhkarResetCategoryDesc = "إعادة تعيين العدادات",
+    adhkarResetCategoryToast = "تمت إعادة تعيين عدادات القسم",
+    adhkarResetAllDesc = "تصفير جميع العدادات",
+    adhkarResetAllToast = "تم تصفير جميع عدادات اليوم",
+    adhkarEmptyFavoritesMsg = "لا توجد أذكار في المفضلة بعد.",
+    adhkarEmptySearchMsg = "لا توجد نتائج مطابقة.",
+    adhkarSearchPlaceholder = "بحث في الأذكار والأدعية...",
+    adhkarFavoritesChip = "المفضلة",
+    adhkarCopiedToast = "تم نسخ الذكر",
+    adhkarShareChooserTitle = "مشاركة الذكر",
+    adhkarFadlPrefix = "فضله:",
+    adhkarSourcePrefix = "المصدر:",
+    adhkarDoneBadge = "تم ✓",
+    adhkarResetItemDesc = "تصفير",
+    adhkarFavoriteDesc = "المفضلة",
+    adhkarCopyDesc = "نسخ",
+    adhkarShareDesc = "مشاركة",
+    tasbeehTitle = "السبحة الإلكترونية",
+    tasbeehResetDesc = "تصفير",
+    tasbeehChangeDhikrDesc = "تغيير الذكر",
+    tasbeehTapHint = "اضغط للتسبيح",
+    tasbeehCompletedCyclesLabel = "الدورات المكتملة",
+    tasbeehTotalLifetimeLabel = "إجمالي التسبيح لهذا الذكر",
+    tasbeehChoosePresetTitle = "اختر صيغة الذكر",
+    tasbeehResetDialogTitle = "إعادة تعيين العداد",
+    tasbeehResetDialogBody = "هل تريد تصفير العداد الحالي فقط أم مسح الإجمالي المحفوظ أيضاً؟",
+    tasbeehResetCurrentBtn = "تصفير الحالي فقط",
+    tasbeehResetAllBtn = "مسح الإجمالي بالكامل"
 )
 
 val EnglishStrings = SihamStrings(
@@ -455,7 +663,78 @@ val EnglishStrings = SihamStrings(
     prayerNotificationsSection = "Prayer Time Notifications",
     prayerNotificationsToggleTitle = "Enable prayer alerts",
     prayerNotificationsToggleSubtitle = "Local notification when each of the 5 daily prayers begins",
-    prayerNotifySelectLabel = "Prayers to notify"
+    prayerNotifySelectLabel = "Prayers to notify",
+    prayerTimesTitle = "Prayer Times & Calendar",
+    prayerSettingsContentDesc = "Calculation & Alert Settings",
+    gpsLocateContentDesc = "Locate via GPS",
+    gpsPermissionDeniedMsg = "Location permission denied. You can choose your city manually.",
+    changeCityButton = "Change City",
+    todayPrayersDetailTitle = "Today's Prayer Times",
+    nextPrayerBadge = "Next Prayer",
+    nextPrayerLabel = "Next",
+    remainingInLabel = { duration -> "in $duration" },
+    qiblaShortButton = "Qibla",
+    prayerAlertsTitle = "Adhan & Prayer Alerts",
+    prayerAlertsSubtitle = "Local notification when selected prayers begin",
+    prayerAlertsPermissionNotice = "Notification permission is required for prayer alerts.",
+    allowShortButton = "Allow",
+    calcMethodBannerPrefix = "Calculation Method",
+    asrMethodBannerPrefix = "Asr Method",
+    hijriOffsetBannerPrefix = "Hijri Adjustment",
+    hijriOffsetNone = "None",
+    hijriOffsetDays = { days -> "$days d" },
+    openQiblaCompassButton = "Open Qibla Compass",
+    chooseCitySheetTitle = "Select City",
+    citySearchPlaceholder = "Search by city or country...",
+    clearContentDesc = "Clear",
+    noMatchingCityMsg = "No matching city found.",
+    calcMethodDialogLabel = "Calculation Method:",
+    asrMethodDialogLabel = "Asr Juristic Method:",
+    hijriOffsetDialogLabel = "Hijri Calendar Offset:",
+    adhanAlertsSwitchLabel = "Prayer Alerts",
+    doneButton = "Done",
+    qiblaTitle = "Qibla Direction",
+    qiblaBearingLabel = { deg -> "Bearing: $deg from North" },
+    distanceToKaabaLabel = "Distance to Kaaba",
+    distanceKmFormat = { km -> "$km km" },
+    qiblaCalibrationWarning = "Magnetic interference detected. Move your phone in a figure-8 motion to calibrate the compass.",
+    qiblaFacingTitle = "You are facing the Qibla!",
+    qiblaFacingSubtitle = "May Allah accept your prayers",
+    qiblaNoSensorTitle = "Compass sensor unavailable on this device",
+    qiblaNoSensorBody = { city, deg -> "The Qibla bearing for $city is $deg from True North." },
+    qiblaTurnPrompt = { turnRight, deg -> "Turn ${if (turnRight) "right" else "left"} by $deg°" },
+    qiblaAlignHint = "Align the golden arrow directly with the Kaaba emblem",
+    adhkarTitle = "Hisn Al-Muslim & Adhkar",
+    adhkarSearchTitle = "Adhkar Search Results",
+    adhkarFavoritesTitle = "Favorite Adhkar",
+    adhkarResetCategoryDesc = "Reset counters",
+    adhkarResetCategoryToast = "Category counters reset",
+    adhkarResetAllDesc = "Reset all counters",
+    adhkarResetAllToast = "All today's counters reset",
+    adhkarEmptyFavoritesMsg = "No favorite adhkar yet.",
+    adhkarEmptySearchMsg = "No matching results.",
+    adhkarSearchPlaceholder = "Search adhkar & duas...",
+    adhkarFavoritesChip = "Favorites",
+    adhkarCopiedToast = "Dhikr copied",
+    adhkarShareChooserTitle = "Share Dhikr",
+    adhkarFadlPrefix = "Virtue:",
+    adhkarSourcePrefix = "Source:",
+    adhkarDoneBadge = "Done ✓",
+    adhkarResetItemDesc = "Reset",
+    adhkarFavoriteDesc = "Favorite",
+    adhkarCopyDesc = "Copy",
+    adhkarShareDesc = "Share",
+    tasbeehTitle = "Digital Tasbeeh",
+    tasbeehResetDesc = "Reset",
+    tasbeehChangeDhikrDesc = "Change Dhikr",
+    tasbeehTapHint = "Tap to count",
+    tasbeehCompletedCyclesLabel = "Completed Cycles",
+    tasbeehTotalLifetimeLabel = "Total Count for This Dhikr",
+    tasbeehChoosePresetTitle = "Choose Dhikr",
+    tasbeehResetDialogTitle = "Reset Counter",
+    tasbeehResetDialogBody = "Reset only the current counter or clear the saved total as well?",
+    tasbeehResetCurrentBtn = "Reset Current Only",
+    tasbeehResetAllBtn = "Clear Total"
 )
 
 fun stringsFor(language: AppLanguage): SihamStrings = when (language) {

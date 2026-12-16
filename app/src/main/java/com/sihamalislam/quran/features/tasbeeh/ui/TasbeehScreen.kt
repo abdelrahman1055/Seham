@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.design.theme.SihamPalette
 import com.sihamalislam.quran.features.tasbeeh.domain.model.DefaultTasbeehPresets
@@ -77,6 +78,7 @@ fun TasbeehScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val extended = LocalSihamExtendedColors.current
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
 
     var showPresetSheet by remember { mutableStateOf(false) }
@@ -100,7 +102,7 @@ fun TasbeehScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "السبحة الإلكترونية",
+                        text = strings.tasbeehTitle,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -108,22 +110,26 @@ fun TasbeehScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("tasbeeh_back_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("tasbeeh_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "رجوع"
+                            contentDescription = strings.backContentDesc
                         )
                     }
                 },
                 actions = {
                     IconButton(
                         onClick = { showResetDialog = true },
-                        modifier = Modifier.testTag("tasbeeh_reset_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("tasbeeh_reset_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "تصفير",
+                            contentDescription = strings.tasbeehResetDesc,
                             tint = extended.goldAccent
                         )
                     }
@@ -179,7 +185,7 @@ fun TasbeehScreen(
                     }
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "تغيير الذكر",
+                        contentDescription = strings.tasbeehChangeDhikrDesc,
                         tint = extended.goldAccent
                     )
                 }
@@ -218,7 +224,7 @@ fun TasbeehScreen(
                         }
                         viewModel.onSetVibrationMode(nextMode)
                     },
-                    label = { Text(state.vibrationMode.arabicName) },
+                    label = { Text(strings.vibrationModeLabel(state.vibrationMode)) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Rounded.Vibration,
@@ -284,7 +290,7 @@ fun TasbeehScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "اضغط للتسبيح",
+                        text = strings.tasbeehTapHint,
                         style = MaterialTheme.typography.labelSmall,
                         color = extended.goldAccent
                     )
@@ -309,7 +315,7 @@ fun TasbeehScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "الدورات المكتملة",
+                            text = strings.tasbeehCompletedCyclesLabel,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -330,7 +336,7 @@ fun TasbeehScreen(
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "إجمالي التسبيح لهذا الذكر",
+                            text = strings.tasbeehTotalLifetimeLabel,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -361,7 +367,7 @@ fun TasbeehScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "اختر صيغة الذكر",
+                    text = strings.tasbeehChoosePresetTitle,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -415,10 +421,10 @@ fun TasbeehScreen(
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
             title = {
-                Text("إعادة تعيين العداد", fontWeight = FontWeight.Bold)
+                Text(strings.tasbeehResetDialogTitle, fontWeight = FontWeight.Bold)
             },
             text = {
-                Text("هل تريد تصفير العداد الحالي فقط أم مسح الإجمالي المحفوظ أيضاً؟")
+                Text(strings.tasbeehResetDialogBody)
             },
             confirmButton = {
                 TextButton(
@@ -427,7 +433,7 @@ fun TasbeehScreen(
                         showResetDialog = false
                     }
                 ) {
-                    Text("تصفير الحالي فقط")
+                    Text(strings.tasbeehResetCurrentBtn)
                 }
             },
             dismissButton = {
@@ -437,7 +443,7 @@ fun TasbeehScreen(
                         showResetDialog = false
                     }
                 ) {
-                    Text("مسح الإجمالي بالكامل", color = SihamPalette.ErrorLight)
+                    Text(strings.tasbeehResetAllBtn, color = SihamPalette.ErrorLight)
                 }
             }
         )

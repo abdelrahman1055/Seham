@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sihamalislam.quran.core.data.search.ArabicTextNormalizer
+import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.design.theme.SihamPalette
 import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
@@ -97,6 +98,7 @@ fun PrayerTimesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val extended = LocalSihamExtendedColors.current
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
 
     var showCitySheet by remember { mutableStateOf(false) }
@@ -131,7 +133,7 @@ fun PrayerTimesScreen(
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             }
         } else {
-            Toast.makeText(context, "تم رفض إذن الموقع، يمكنك اختيار مدينتك من القائمة", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, strings.gpsPermissionDeniedMsg, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -143,7 +145,7 @@ fun PrayerTimesScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "مواقيت الصلاة والتقويم",
+                        text = strings.prayerTimesTitle,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -157,7 +159,7 @@ fun PrayerTimesScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "رجوع"
+                            contentDescription = strings.backContentDesc
                         )
                     }
                 },
@@ -170,7 +172,7 @@ fun PrayerTimesScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
-                            contentDescription = "إعدادات الحساب والتنبيهات",
+                            contentDescription = strings.prayerSettingsContentDesc,
                             tint = extended.goldAccent
                         )
                     }
@@ -196,8 +198,13 @@ fun PrayerTimesScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        val displayCityName = if (strings.isEnglish && state.currentCity.id == "gps_location" && state.currentCity.arabicName == "الموقع الحالي (GPS)") {
+                            "Current Location (GPS)"
+                        } else {
+                            state.currentCity.arabicName
+                        }
                         Text(
-                            text = state.currentCity.arabicName,
+                            text = displayCityName,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
@@ -254,7 +261,7 @@ fun PrayerTimesScreen(
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.MyLocation,
-                                    contentDescription = "تحديد موقعي GPS",
+                                    contentDescription = strings.gpsLocateContentDesc,
                                     tint = SihamPalette.PrimaryEmerald
                                 )
                             }
@@ -268,7 +275,7 @@ fun PrayerTimesScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("change_city_button")
                         ) {
-                            Text("تغيير المدينة")
+                            Text(strings.changeCityButton)
                         }
                     }
                 }
@@ -302,7 +309,7 @@ fun PrayerTimesScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "مواقيت اليوم بالتفصيل",
+                                text = strings.todayPrayersDetailTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -347,7 +354,7 @@ fun PrayerTimesScreen(
                                             modifier = Modifier.size(24.dp)
                                         )
                                         Text(
-                                            text = type.arabicName,
+                                            text = strings.prayerName(type),
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = if (isNext || isCurrent) FontWeight.Bold else FontWeight.Normal,
                                             color = MaterialTheme.colorScheme.onSurface
@@ -364,7 +371,7 @@ fun PrayerTimesScreen(
                                                 shape = RoundedCornerShape(6.dp)
                                             ) {
                                                 Text(
-                                                    text = "الصلاة القادمة",
+                                                    text = strings.nextPrayerBadge,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = Color.Black,
                                                     fontWeight = FontWeight.Bold,
@@ -374,7 +381,7 @@ fun PrayerTimesScreen(
                                         }
 
                                         Text(
-                                            text = formatTime12h(time),
+                                            text = formatTime12h(time, strings.isEnglish),
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isNext) extended.goldAccent else MaterialTheme.colorScheme.onSurface
@@ -421,12 +428,12 @@ fun PrayerTimesScreen(
                                 )
                                 Column {
                                     Text(
-                                        text = "تنبيهات الأذان ومواقيت الصلاة",
+                                        text = strings.prayerAlertsTitle,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "إشعار محلي عند دخول وقت الصلوات المختارة",
+                                        text = strings.prayerAlertsSubtitle,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -459,7 +466,7 @@ fun PrayerTimesScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "يلزم السماح بالإشعارات لتشغيل تنبيهات الصلاة.",
+                                        text = strings.prayerAlertsPermissionNotice,
                                         style = MaterialTheme.typography.bodySmall,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -469,7 +476,7 @@ fun PrayerTimesScreen(
                                         },
                                         modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
-                                        Text("سماح")
+                                        Text(strings.allowShortButton)
                                     }
                                 }
                             }
@@ -491,7 +498,7 @@ fun PrayerTimesScreen(
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag("prayer_notify_chip_${prayer.name.lowercase()}"),
-                                    label = { Text(prayer.arabicName) }
+                                    label = { Text(strings.prayerName(prayer)) }
                                 )
                             }
                         }
@@ -511,18 +518,23 @@ fun PrayerTimesScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "طريقة الحساب: ${state.calculationMethod.arabicName}",
+                            text = "${strings.calcMethodBannerPrefix}: ${strings.calculationMethodLabel(state.calculationMethod)}",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "المذهب في صلاة العصر: ${state.asrMethod.arabicName}",
+                            text = "${strings.asrMethodBannerPrefix}: ${strings.asrMethodLabel(state.asrMethod)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        val hijriOffsetDisplay = if (state.hijriOffset == 0) {
+                            strings.hijriOffsetNone
+                        } else {
+                            strings.hijriOffsetDays(state.hijriOffset)
+                        }
                         Text(
-                            text = "تعديل التقويم الهجري: ${if (state.hijriOffset == 0) "بدون تعديل" else "${state.hijriOffset} يوم"}",
+                            text = "${strings.hijriOffsetBannerPrefix}: $hijriOffsetDisplay",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -543,7 +555,7 @@ fun PrayerTimesScreen(
                     Icon(imageVector = Icons.Rounded.Explore, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "فتح بوصلة اتجاه القبلة",
+                        text = strings.openQiblaCompassButton,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -584,7 +596,7 @@ fun PrayerTimesScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "اختر المدينة أو المحافظة",
+                    text = strings.chooseCitySheetTitle,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -592,7 +604,7 @@ fun PrayerTimesScreen(
                 OutlinedTextField(
                     value = citySearchQuery,
                     onValueChange = { citySearchQuery = it },
-                    placeholder = { Text("ابحث باسم المدينة أو الدولة...") },
+                    placeholder = { Text(strings.citySearchPlaceholder) },
                     leadingIcon = {
                         Icon(imageVector = Icons.Rounded.Search, contentDescription = null)
                     },
@@ -602,7 +614,7 @@ fun PrayerTimesScreen(
                                 onClick = { citySearchQuery = "" },
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(imageVector = Icons.Rounded.Close, contentDescription = "مسح")
+                                Icon(imageVector = Icons.Rounded.Close, contentDescription = strings.clearContentDesc)
                             }
                         }
                     },
@@ -621,7 +633,7 @@ fun PrayerTimesScreen(
                     if (filteredCities.isEmpty()) {
                         item {
                             Text(
-                                text = "لا توجد مدينة مطابقة لبحثك.",
+                                text = strings.noMatchingCityMsg,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(16.dp)
@@ -679,7 +691,7 @@ fun PrayerTimesScreen(
             onDismissRequest = { showSettingsDialog = false },
             title = {
                 Text(
-                    text = "إعدادات الحساب والتنبيهات",
+                    text = strings.prayerSettingsContentDesc,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -689,7 +701,7 @@ fun PrayerTimesScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "طريقة الحساب المعتمدة:",
+                        text = strings.calcMethodDialogLabel,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -711,7 +723,7 @@ fun PrayerTimesScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = method.arabicName,
+                                text = strings.calculationMethodLabel(method),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (state.calculationMethod == method) FontWeight.Bold else FontWeight.Normal
                             )
@@ -721,7 +733,7 @@ fun PrayerTimesScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
 
                     Text(
-                        text = "المذهب في صلاة العصر:",
+                        text = strings.asrMethodDialogLabel,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -743,7 +755,7 @@ fun PrayerTimesScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = asr.arabicName,
+                                text = strings.asrMethodLabel(asr),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (state.asrMethod == asr) FontWeight.Bold else FontWeight.Normal
                             )
@@ -753,7 +765,7 @@ fun PrayerTimesScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
 
                     Text(
-                        text = "تعديل التقويم الهجري:",
+                        text = strings.hijriOffsetDialogLabel,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -781,7 +793,7 @@ fun PrayerTimesScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "تنبيهات الأذان",
+                            text = strings.adhanAlertsSwitchLabel,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -805,7 +817,7 @@ fun PrayerTimesScreen(
                     onClick = { showSettingsDialog = false },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("تم")
+                    Text(strings.doneButton)
                 }
             }
         )

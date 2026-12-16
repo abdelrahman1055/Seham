@@ -16,6 +16,9 @@ import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerPreferences
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import com.sihamalislam.quran.features.prayer.notification.PrayerNotificationScheduler
+import com.sihamalislam.quran.features.prayer.ui.components.formatRemainingDuration
+import com.sihamalislam.quran.features.prayer.ui.components.formatTime12h
+import com.sihamalislam.quran.features.tasbeeh.domain.model.VibrationFeedbackMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -27,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -140,6 +144,10 @@ class SihamEnhancementsTest {
     fun `expanded reciters catalog keeps alafasy first and formats valid everyayah urls`() {
         assertEquals("Alafasy_128kbps", RecitersCatalog.reciters.first().id)
         assertTrue(RecitersCatalog.reciters.size >= 12)
+        assertEquals(
+            "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/001001.mp3",
+            RecitersCatalog.buildAyahUrl("Yasser_Ad-Dussary_128kbps", 1, 1)
+        )
         RecitersCatalog.reciters.forEach { reciter ->
             val url = RecitersCatalog.buildAyahUrl(reciter.id, 1, 1)
             assertTrue(url.startsWith("https://everyayah.com/data/"))
@@ -155,6 +163,11 @@ class SihamEnhancementsTest {
         assertTrue(en.isEnglish)
         assertEquals("Abdelrahman Samy", ar.developerNameValue)
         assertEquals("Abdelrahman Samy", en.developerNameValue)
+        assertEquals("Morning Adhkar", en.adhkarCategoryTitle(AdhkarCategoryType.MORNING))
+        assertEquals("Hanafi", en.asrMethodLabel(AsrJuristicMethod.HANAFI))
+        assertEquals("Every Tap", en.vibrationModeLabel(VibrationFeedbackMode.ON_EACH_TAP))
+        assertEquals("5:30 AM", formatTime12h(LocalTime.of(5, 30), isEnglish = true))
+        assertEquals("2h 15m", formatRemainingDuration((2 * 3600 + 15 * 60) * 1000L, isEnglish = true))
 
         assertEquals(
             ArabicTextNormalizer.normalize("بِسْمِ", daggerAsAlif = true),

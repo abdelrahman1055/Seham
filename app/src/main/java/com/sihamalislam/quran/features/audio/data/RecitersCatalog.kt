@@ -53,10 +53,10 @@ object RecitersCatalog {
             baseUrl = "https://everyayah.com/data/Saood_ash-Shuraym_128kbps"
         ),
         Reciter(
-            id = "Dussary_128kbps",
+            id = "Yasser_Ad-Dussary_128kbps",
             nameArabic = "ياسر الدوسري",
             styleArabic = "مرتل • ١٢٨ ك.بت/ث",
-            baseUrl = "https://everyayah.com/data/Dussary_128kbps"
+            baseUrl = "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps"
         ),
         Reciter(
             id = "Nasser_Alqatami_128kbps",

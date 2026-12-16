@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.design.theme.SihamPalette
 import java.util.Locale
@@ -71,6 +72,7 @@ fun QiblaScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val extended = LocalSihamExtendedColors.current
+    val strings = LocalAppStrings.current
     val isDark = extended.isDarkSurface
 
     val needleRotation by animateFloatAsState(
@@ -87,7 +89,7 @@ fun QiblaScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "اتجاه القبلة الشريفة",
+                        text = strings.qiblaTitle,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -95,11 +97,13 @@ fun QiblaScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("qibla_back_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("qibla_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "رجوع"
+                            contentDescription = strings.backContentDesc
                         )
                     }
                 },
@@ -151,14 +155,20 @@ fun QiblaScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+                        val displayCityName = if (strings.isEnglish && state.cityName == "الموقع الحالي (GPS)") {
+                            "Current Location (GPS)"
+                        } else {
+                            state.cityName
+                        }
+                        val bearingFormatted = String.format(Locale.US, "%.1f°", state.qiblaBearing)
                         Column {
                             Text(
-                                text = state.cityName,
+                                text = displayCityName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "الزاوية: ${String.format(Locale.getDefault(), "%.1f°", state.qiblaBearing)} من الشمال",
+                                text = strings.qiblaBearingLabel(bearingFormatted),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = extended.goldAccent,
                                 fontWeight = FontWeight.SemiBold
@@ -168,12 +178,12 @@ fun QiblaScreen(
 
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "المسافة للكعبة",
+                            text = strings.distanceToKaabaLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "${state.distanceKm.toInt()} كم",
+                            text = strings.distanceKmFormat(state.distanceKm.toInt()),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = SihamPalette.PrimaryEmerald
@@ -202,7 +212,7 @@ fun QiblaScreen(
                             modifier = Modifier.size(22.dp)
                         )
                         Text(
-                            text = "تنبيه: يوجد تداخل مغناطيسي، يرجى تحريك الهاتف في الهواء في مسار رقم 8 لمعايرة البوصلة.",
+                            text = strings.qiblaCalibrationWarning,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -299,41 +309,46 @@ fun QiblaScreen(
                                 modifier = Modifier.size(24.dp)
                             )
                             Text(
-                                text = "أنت الآن باتجاه الكعبة المشرفة!",
+                                text = strings.qiblaFacingTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = extended.goldAccent
                             )
                         }
                         Text(
-                            text = "تقبل الله صلاتك وطاعتك",
+                            text = strings.qiblaFacingSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     } else if (!state.isSensorAvailable) {
+                        val displayCityName = if (strings.isEnglish && state.cityName == "الموقع الحالي (GPS)") {
+                            "Current Location (GPS)"
+                        } else {
+                            state.cityName
+                        }
+                        val bearingFormatted = String.format(Locale.US, "%.1f°", state.qiblaBearing)
                         Text(
-                            text = "حساس البوصلة غير متوفر في هذا الجهاز",
+                            text = strings.qiblaNoSensorTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = SihamPalette.ErrorLight
                         )
                         Text(
-                            text = "اتجاه القبلة لمدينتك (${state.cityName}) هو ${String.format(Locale.getDefault(), "%.1f°", state.qiblaBearing)} درجة من الشمال الحقيقي.",
+                            text = strings.qiblaNoSensorBody(displayCityName, bearingFormatted),
                             style = MaterialTheme.typography.bodySmall,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
                         val absDev = kotlin.math.abs(state.deviation).toInt()
-                        val directionText = if (state.deviation > 0) "يميناً" else "يساراً"
                         Text(
-                            text = "أدر الهاتف $directionText بمقدار $absDev°",
+                            text = strings.qiblaTurnPrompt(state.deviation > 0, absDev),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "وجّه السهم الذهبي حتى يشير إلى رمز الكعبة مباشرة",
+                            text = strings.qiblaAlignHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

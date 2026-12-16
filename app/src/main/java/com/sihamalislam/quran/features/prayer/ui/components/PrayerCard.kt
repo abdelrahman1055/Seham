@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.design.theme.SihamPalette
 import com.sihamalislam.quran.features.prayer.domain.model.City
@@ -62,6 +63,7 @@ fun HomePrayerTimesCard(
     modifier: Modifier = Modifier
 ) {
     val extended = LocalSihamExtendedColors.current
+    val strings = LocalAppStrings.current
     val isDark = extended.isDarkSurface
 
     val cardGradient = if (isDark) {
@@ -130,8 +132,13 @@ fun HomePrayerTimesCard(
                             )
                         }
                         Column {
+                            val displayCityName = if (strings.isEnglish && city.id == "gps_location" && city.arabicName == "الموقع الحالي (GPS)") {
+                                "Current Location (GPS)"
+                            } else {
+                                city.arabicName
+                            }
                             Text(
-                                text = city.arabicName,
+                                text = displayCityName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -164,12 +171,12 @@ fun HomePrayerTimesCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Explore,
-                                contentDescription = "القبلة",
+                                contentDescription = strings.qiblaShortButton,
                                 tint = extended.goldAccent,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "القبلة",
+                                text = strings.qiblaShortButton,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = extended.goldAccent
@@ -180,9 +187,9 @@ fun HomePrayerTimesCard(
 
                 // Next Prayer Countdown Banner
                 if (nextInfo != null) {
-                    val remainingText = formatRemainingDuration(nextInfo.remainingMillis)
-                    val nextPrayerArabic = nextInfo.nextPrayer.arabicName
-                    val nextPrayerTimeFormatted = formatTime12h(nextInfo.nextPrayerTime)
+                    val remainingText = formatRemainingDuration(nextInfo.remainingMillis, strings.isEnglish)
+                    val nextPrayerName = strings.prayerName(nextInfo.nextPrayer)
+                    val nextPrayerTimeFormatted = formatTime12h(nextInfo.nextPrayerTime, strings.isEnglish)
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -207,14 +214,14 @@ fun HomePrayerTimesCard(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "الصلاة القادمة: $nextPrayerArabic ($nextPrayerTimeFormatted)",
+                                    text = "${strings.nextPrayerLabel}: $nextPrayerName ($nextPrayerTimeFormatted)",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             Text(
-                                text = "خلال $remainingText",
+                                text = strings.remainingInLabel(remainingText),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = SihamPalette.PrimaryEmerald
@@ -243,8 +250,8 @@ fun HomePrayerTimesCard(
                             val isNext = nextInfo?.nextPrayer == type
 
                             PrayerItemPill(
-                                name = type.arabicName,
-                                time = formatTime12h(time),
+                                name = strings.prayerName(type),
+                                time = formatTime12h(time, strings.isEnglish),
                                 icon = icon,
                                 isCurrent = isCurrent,
                                 isNext = isNext,
@@ -327,27 +334,40 @@ private fun PrayerItemPill(
     }
 }
 
-fun formatTime12h(time: LocalTime): String {
+fun formatTime12h(time: LocalTime, isEnglish: Boolean = false): String {
     val h = time.hour
     val m = time.minute
-    val period = if (h < 12) "ص" else "م"
+    val period = if (isEnglish) {
+        if (h < 12) "AM" else "PM"
+    } else {
+        if (h < 12) "ص" else "م"
+    }
     val displayH = when {
         h == 0 -> 12
         h > 12 -> h - 12
         else -> h
     }
-    return String.format(Locale.getDefault(), "%d:%02d %s", displayH, m, period)
+    return String.format(Locale.US, "%d:%02d %s", displayH, m, period)
 }
 
-fun formatRemainingDuration(millis: Long): String {
+fun formatRemainingDuration(millis: Long, isEnglish: Boolean = false): String {
     val totalSeconds = (millis / 1000).coerceAtLeast(0)
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
 
-    return when {
-        hours > 0 && minutes > 0 -> "$hours س و $minutes د"
-        hours > 0 -> "$hours ساعة"
-        minutes > 0 -> "$minutes دقيقة"
-        else -> "أقل من دقيقة"
+    return if (isEnglish) {
+        when {
+            hours > 0 && minutes > 0 -> "${hours}h ${minutes}m"
+            hours > 0 -> "${hours}h"
+            minutes > 0 -> "${minutes}m"
+            else -> "< 1m"
+        }
+    } else {
+        when {
+            hours > 0 && minutes > 0 -> "$hours س و $minutes د"
+            hours > 0 -> "$hours ساعة"
+            minutes > 0 -> "$minutes دقيقة"
+            else -> "أقل من دقيقة"
+        }
     }
 }

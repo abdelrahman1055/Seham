@@ -26,7 +26,7 @@ import com.sihamalislam.quran.features.prayer.domain.model.PrayerTimes
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import com.sihamalislam.quran.features.prayer.notification.PrayerNotificationScheduler
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -273,20 +273,32 @@ class PrayerTimesViewModel(
         lm: LocationManager,
         providers: List<String>
     ): Location? = coroutineScope {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@coroutineScope null
-        // Race FUSED / NETWORK / GPS and return first non-null location (preferring FUSED or GPS if immediate)
-        val primary = providers.first()
-        val firstAttempt = async {
-            awaitGetCurrentLocation(context, lm, primary)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || providers.isEmpty()) {
+            return@coroutineScope null
         }
-        val primaryResult = firstAttempt.await()
-        if (primaryResult != null) return@coroutineScope primaryResult
-
-        for (fallbackProvider in providers.drop(1)) {
-            val loc = awaitGetCurrentLocation(context, lm, fallbackProvider)
-            if (loc != null) return@coroutineScope loc
+        val channel = Channel<Location?>(capacity = providers.size)
+        val jobs = providers.map { provider ->
+            launch {
+                val result = withTimeoutOrNull(PER_PROVIDER_TIMEOUT_MS) {
+                    awaitGetCurrentLocation(context, lm, provider)
+                }
+                channel.trySend(result)
+            }
         }
-        null
+        var found: Location? = null
+        try {
+            for (i in providers.indices) {
+                val candidate = channel.receive()
+                if (candidate != null) {
+                    found = candidate
+                    break
+                }
+            }
+        } finally {
+            jobs.forEach { it.cancel() }
+            channel.close()
+        }
+        found
     }
 
     @SuppressLint("MissingPermission")
@@ -425,6 +437,7 @@ class PrayerTimesViewModel(
 
     private companion object {
         const val GPS_TIMEOUT_MS = 8_000L
+        const val PER_PROVIDER_TIMEOUT_MS = 4_500L
         const val GEOCODER_TIMEOUT_MS = 3_000L
     }
 }

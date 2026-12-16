@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.design.theme.SihamPalette
 import com.sihamalislam.quran.features.adhkar.domain.model.AdhkarCategoryType
@@ -85,6 +86,7 @@ fun AdhkarScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val extended = LocalSihamExtendedColors.current
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
 
     val isViewingCategory = state.selectedCategory != null || state.showOnlyFavorites || state.searchQuery.isNotBlank()
@@ -106,10 +108,10 @@ fun AdhkarScreen(
                 title = {
                     Text(
                         text = when {
-                            state.searchQuery.isNotBlank() -> "نتائج البحث في الأذكار"
-                            state.showOnlyFavorites -> "الأذكار المفضلة"
-                            state.selectedCategory != null -> state.selectedCategory!!.titleArabic
-                            else -> "حصن المسلم والأذكار الموثقة"
+                            state.searchQuery.isNotBlank() -> strings.adhkarSearchTitle
+                            state.showOnlyFavorites -> strings.adhkarFavoritesTitle
+                            state.selectedCategory != null -> strings.adhkarCategoryTitle(state.selectedCategory!!)
+                            else -> strings.adhkarTitle
                         },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
@@ -128,11 +130,13 @@ fun AdhkarScreen(
                                 onNavigateBack()
                             }
                         },
-                        modifier = Modifier.testTag("adhkar_back_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("adhkar_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "رجوع"
+                            contentDescription = strings.backContentDesc
                         )
                     }
                 },
@@ -141,7 +145,7 @@ fun AdhkarScreen(
                         IconButton(
                             onClick = {
                                 viewModel.resetCategory(state.selectedCategory!!)
-                                Toast.makeText(context, "تمت إعادة تعيين عدادات القسم", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, strings.adhkarResetCategoryToast, Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier
                                 .size(48.dp)
@@ -149,7 +153,7 @@ fun AdhkarScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "إعادة تعيين العدادات",
+                                contentDescription = strings.adhkarResetCategoryDesc,
                                 tint = extended.goldAccent
                             )
                         }
@@ -157,7 +161,7 @@ fun AdhkarScreen(
                         IconButton(
                             onClick = {
                                 viewModel.resetAllCounters()
-                                Toast.makeText(context, "تم تصفير جميع عدادات اليوم", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, strings.adhkarResetAllToast, Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier
                                 .size(48.dp)
@@ -165,7 +169,7 @@ fun AdhkarScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "تصفير جميع العدادات",
+                                contentDescription = strings.adhkarResetAllDesc,
                                 tint = extended.goldAccent
                             )
                         }
@@ -210,7 +214,7 @@ fun AdhkarScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = if (state.showOnlyFavorites) "لا توجد أذكار في المفضلة بعد." else "لا توجد نتائج مطابقة.",
+                                text = if (state.showOnlyFavorites) strings.adhkarEmptyFavoritesMsg else strings.adhkarEmptySearchMsg,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -225,16 +229,16 @@ fun AdhkarScreen(
                             onToggleFavorite = { viewModel.toggleFavorite(item.id) },
                             onCopy = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText("ذكر", "${item.text}\n\n[${item.source}]")
+                                val clip = ClipData.newPlainText("dhikr", "${item.text}\n\n[${item.source}]")
                                 cm.setPrimaryClip(clip)
-                                Toast.makeText(context, "تم نسخ الذكر", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, strings.adhkarCopiedToast, Toast.LENGTH_SHORT).show()
                             },
                             onShare = {
                                 val intent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "${item.text}\n\nفضله: ${item.fadl}\n[${item.source}]")
+                                    putExtra(Intent.EXTRA_TEXT, "${item.text}\n\n${item.fadl}\n[${item.source}]")
                                 }
-                                context.startActivity(Intent.createChooser(intent, "مشاركة الذكر"))
+                                context.startActivity(Intent.createChooser(intent, strings.adhkarShareChooserTitle))
                             }
                         )
                     }
@@ -254,6 +258,7 @@ private fun AdhkarCategoriesOverview(
     modifier: Modifier = Modifier
 ) {
     val extended = LocalSihamExtendedColors.current
+    val strings = LocalAppStrings.current
 
     Column(
         modifier = modifier
@@ -270,14 +275,17 @@ private fun AdhkarCategoriesOverview(
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = onSearchChanged,
-                placeholder = { Text("بحث في الأذكار والأدعية...") },
+                placeholder = { Text(strings.adhkarSearchPlaceholder) },
                 leadingIcon = {
                     Icon(imageVector = Icons.Rounded.Search, contentDescription = null)
                 },
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchChanged("") }) {
-                            Icon(imageVector = Icons.Rounded.Close, contentDescription = "مسح")
+                        IconButton(
+                            onClick = { onSearchChanged("") },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(imageVector = Icons.Rounded.Close, contentDescription = strings.clearContentDesc)
                         }
                     }
                 },
@@ -291,7 +299,7 @@ private fun AdhkarCategoriesOverview(
             FilterChip(
                 selected = state.showOnlyFavorites,
                 onClick = onToggleFavorites,
-                label = { Text("المفضلة") },
+                label = { Text(strings.adhkarFavoritesChip) },
                 leadingIcon = {
                     Icon(
                         imageVector = if (state.showOnlyFavorites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -328,8 +336,8 @@ private fun AdhkarCategoriesOverview(
                 }
 
                 CategoryCardItem(
-                    title = cat.titleArabic,
-                    subtitle = cat.subtitleArabic,
+                    title = strings.adhkarCategoryTitle(cat),
+                    subtitle = strings.adhkarCategorySubtitle(cat),
                     icon = icon,
                     completed = completedCount,
                     total = totalCount,
@@ -452,6 +460,7 @@ private fun DhikrCard(
     onShare: () -> Unit
 ) {
     val extended = LocalSihamExtendedColors.current
+    val strings = LocalAppStrings.current
     val isDone = item.isCompleted
 
     val cardBorderColor by animateColorAsState(
@@ -500,7 +509,7 @@ private fun DhikrCard(
                     ) {
                         if (item.fadl.isNotBlank()) {
                             Text(
-                                text = "فضله: ${item.fadl}",
+                                text = "${strings.adhkarFadlPrefix} ${item.fadl}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = extended.goldAccent
@@ -508,7 +517,7 @@ private fun DhikrCard(
                         }
                         if (item.source.isNotBlank()) {
                             Text(
-                                text = "المصدر: ${item.source}",
+                                text = "${strings.adhkarSourcePrefix} ${item.source}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -534,7 +543,7 @@ private fun DhikrCard(
                     ) {
                         Icon(
                             imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = "المفضلة",
+                            contentDescription = strings.adhkarFavoriteDesc,
                             tint = if (item.isFavorite) Color.Red else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -546,7 +555,7 @@ private fun DhikrCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = "نسخ",
+                            contentDescription = strings.adhkarCopyDesc,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
@@ -558,7 +567,7 @@ private fun DhikrCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Share,
-                            contentDescription = "مشاركة",
+                            contentDescription = strings.adhkarShareDesc,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
@@ -571,7 +580,7 @@ private fun DhikrCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "تصفير",
+                                contentDescription = strings.adhkarResetItemDesc,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -601,7 +610,7 @@ private fun DhikrCard(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = "تم ✓",
+                                text = strings.adhkarDoneBadge,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.Black

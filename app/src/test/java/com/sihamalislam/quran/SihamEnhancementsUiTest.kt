@@ -3,6 +3,8 @@ package com.sihamalislam.quran
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
@@ -19,9 +22,15 @@ import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
 import com.sihamalislam.quran.core.design.theme.SihamTheme
 import com.sihamalislam.quran.core.domain.model.AppLanguage
 import com.sihamalislam.quran.core.navigation.SihamAlIslamRoot
+import com.sihamalislam.quran.features.adhkar.ui.AdhkarScreen
+import com.sihamalislam.quran.features.adhkar.ui.AdhkarViewModel
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import com.sihamalislam.quran.features.prayer.ui.PrayerTimesScreen
 import com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel
+import com.sihamalislam.quran.features.qibla.ui.QiblaScreen
+import com.sihamalislam.quran.features.qibla.ui.QiblaViewModel
+import com.sihamalislam.quran.features.tasbeeh.ui.TasbeehScreen
+import com.sihamalislam.quran.features.tasbeeh.ui.TasbeehViewModel
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -176,5 +185,68 @@ class SihamEnhancementsUiTest {
             vm.uiState.value.currentCity.id == "makkah"
         }
         assertEquals("makkah", vm.uiState.value.currentCity.id)
+    }
+
+    @Test
+    fun `prayer, qibla, adhkar, and tasbeeh screens render English headings when EnglishStrings active`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val container = (context as SihamAlIslamApplication).container
+
+        val prayerVm = PrayerTimesViewModel(container.prayerPreferencesRepository, context)
+        val qiblaVm = QiblaViewModel(
+            preferencesRepository = container.prayerPreferencesRepository,
+            sensorManager = container.qiblaSensorManager,
+            appContext = context
+        )
+        val adhkarVm = AdhkarViewModel(container.adhkarRepository)
+        val tasbeehVm = TasbeehViewModel(container.tasbeehPreferencesRepository)
+
+        var currentScreen by androidx.compose.runtime.mutableStateOf("prayer")
+
+        composeTestRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Ltr,
+                LocalAppStrings provides com.sihamalislam.quran.core.design.i18n.EnglishStrings
+            ) {
+                SihamTheme {
+                    when (currentScreen) {
+                        "prayer" -> PrayerTimesScreen(prayerVm, onNavigateBack = {}, onOpenQibla = {})
+                        "qibla" -> QiblaScreen(qiblaVm, onNavigateBack = {})
+                        "adhkar" -> AdhkarScreen(adhkarVm, onNavigateBack = {})
+                        else -> TasbeehScreen(tasbeehVm, onNavigateBack = {})
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("Prayer Times & Calendar"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("Change City").assertIsDisplayed()
+
+        composeTestRule.runOnUiThread { currentScreen = "qibla" }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("Qibla Direction"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("Distance to Kaaba").assertIsDisplayed()
+
+        composeTestRule.runOnUiThread { currentScreen = "adhkar" }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("Hisn Al-Muslim & Adhkar"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("Morning Adhkar").assertIsDisplayed()
+
+        composeTestRule.runOnUiThread { currentScreen = "tasbeeh" }
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodes(androidx.compose.ui.test.hasText("Digital Tasbeeh"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("Tap to count").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Completed Cycles")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 }
