@@ -2,34 +2,41 @@ package com.sihamalislam.quran.features.prayer.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.LocationSearching
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WbCloudy
 import androidx.compose.material.icons.rounded.WbSunny
@@ -38,16 +45,19 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -62,25 +72,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sihamalislam.quran.core.data.search.ArabicTextNormalizer
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.design.theme.SihamPalette
 import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
 import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
-import com.sihamalislam.quran.features.prayer.domain.model.City
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import com.sihamalislam.quran.features.prayer.ui.components.HomePrayerTimesCard
-import com.sihamalislam.quran.features.prayer.ui.components.formatRemainingDuration
 import com.sihamalislam.quran.features.prayer.ui.components.formatTime12h
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PrayerTimesScreen(
     viewModel: PrayerTimesViewModel,
@@ -95,13 +102,32 @@ fun PrayerTimesScreen(
     var showCitySheet by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
+    var hasNotificationPermission by remember {
+        mutableStateOf(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            } else {
+                true
+            }
+        )
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotificationPermission = granted
+    }
+
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (granted) {
-            viewModel.updateWithGpsLocation(context) { success, msg ->
+            viewModel.updateWithGpsLocation(context) { _, msg ->
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             }
         } else {
@@ -125,7 +151,9 @@ fun PrayerTimesScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("prayer_times_back_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("prayer_times_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -136,11 +164,13 @@ fun PrayerTimesScreen(
                 actions = {
                     IconButton(
                         onClick = { showSettingsDialog = true },
-                        modifier = Modifier.testTag("prayer_settings_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("prayer_settings_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
-                            contentDescription = "إعدادات الحساب",
+                            contentDescription = "إعدادات الحساب والتنبيهات",
                             tint = extended.goldAccent
                         )
                     }
@@ -165,7 +195,7 @@ fun PrayerTimesScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = state.currentCity.arabicName,
                             style = MaterialTheme.typography.headlineSmall,
@@ -181,9 +211,13 @@ fun PrayerTimesScreen(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         // GPS Locate Button
                         IconButton(
+                            enabled = !state.isLocatingGps,
                             onClick = {
                                 val hasFine = ContextCompat.checkSelfPermission(
                                     context, Manifest.permission.ACCESS_FINE_LOCATION
@@ -193,7 +227,7 @@ fun PrayerTimesScreen(
                                 ) == PackageManager.PERMISSION_GRANTED
 
                                 if (hasFine || hasCoarse) {
-                                    viewModel.updateWithGpsLocation(context) { success, msg ->
+                                    viewModel.updateWithGpsLocation(context) { _, msg ->
                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                     }
                                 } else {
@@ -206,22 +240,33 @@ fun PrayerTimesScreen(
                                 }
                             },
                             modifier = Modifier
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(SihamPalette.PrimaryEmerald.copy(alpha = 0.15f))
                                 .testTag("prayer_gps_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MyLocation,
-                                contentDescription = "تحديد موقعي GPS",
-                                tint = SihamPalette.PrimaryEmerald
-                            )
+                            if (state.isLocatingGps) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = SihamPalette.PrimaryEmerald
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.MyLocation,
+                                    contentDescription = "تحديد موقعي GPS",
+                                    tint = SihamPalette.PrimaryEmerald
+                                )
+                            }
                         }
 
                         // Change City Button
                         Button(
                             onClick = { showCitySheet = true },
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.testTag("change_city_button")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("change_city_button")
                         ) {
                             Text("تغيير المدينة")
                         }
@@ -342,6 +387,118 @@ fun PrayerTimesScreen(
                 }
             }
 
+            // Prayer Notifications Quick Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = extended.goldAccent
+                                )
+                                Column {
+                                    Text(
+                                        text = "تنبيهات الأذان ومواقيت الصلاة",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "إشعار محلي عند دخول وقت الصلوات المختارة",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = state.prayerPreferences.notificationsEnabled,
+                                onCheckedChange = { checked ->
+                                    if (checked && !hasNotificationPermission &&
+                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                    ) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                    viewModel.setNotificationsEnabled(checked)
+                                },
+                                modifier = Modifier.testTag("prayer_notifications_master_switch")
+                            )
+                        }
+
+                        if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "يلزم السماح بالإشعارات لتشغيل تنبيهات الصلاة.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("سماح")
+                                    }
+                                }
+                            }
+                        }
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PrayerType.dailyObligatoryPrayers.forEach { prayer ->
+                                val selected = state.prayerPreferences.isPrayerToggleActive(prayer)
+                                FilterChip(
+                                    selected = selected,
+                                    enabled = state.prayerPreferences.notificationsEnabled,
+                                    onClick = {
+                                        viewModel.setPrayerNotificationEnabled(prayer, !selected)
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("prayer_notify_chip_${prayer.name.lowercase()}"),
+                                    label = { Text(prayer.arabicName) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Calculation info and methodology banner
             item {
                 Surface(
@@ -396,9 +553,25 @@ fun PrayerTimesScreen(
         }
     }
 
-    // Modal Sheet for Selecting City
+    // Modal Sheet for Selecting City with Arabic search bar
     if (showCitySheet) {
-        val sheetState = rememberModalBottomSheetState()
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var citySearchQuery by remember { mutableStateOf("") }
+        val normalizedQuery = remember(citySearchQuery) {
+            ArabicTextNormalizer.normalize(citySearchQuery.trim())
+        }
+        val filteredCities = remember(state.allCities, normalizedQuery) {
+            if (normalizedQuery.isBlank()) {
+                state.allCities
+            } else {
+                state.allCities.filter { city ->
+                    ArabicTextNormalizer.normalize(city.arabicName).contains(normalizedQuery) ||
+                        ArabicTextNormalizer.normalize(city.country).contains(normalizedQuery) ||
+                        city.id.contains(citySearchQuery.trim(), ignoreCase = true)
+                }
+            }
+        }
+
         ModalBottomSheet(
             onDismissRequest = { showCitySheet = false },
             sheetState = sheetState,
@@ -416,46 +589,82 @@ fun PrayerTimesScreen(
                     fontWeight = FontWeight.Bold
                 )
 
+                OutlinedTextField(
+                    value = citySearchQuery,
+                    onValueChange = { citySearchQuery = it },
+                    placeholder = { Text("ابحث باسم المدينة أو الدولة...") },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Rounded.Search, contentDescription = null)
+                    },
+                    trailingIcon = {
+                        if (citySearchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { citySearchQuery = "" },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(imageVector = Icons.Rounded.Close, contentDescription = "مسح")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("city_search_field")
+                )
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(400.dp)
                 ) {
-                    items(state.allCities.size) { index ->
-                        val city = state.allCities[index]
-                        val isSelected = city.id == state.currentCity.id && !state.isGpsActive
+                    if (filteredCities.isEmpty()) {
+                        item {
+                            Text(
+                                text = "لا توجد مدينة مطابقة لبحثك.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    } else {
+                        items(filteredCities, key = { it.id }) { city ->
+                            val isSelected = city.id == state.currentCity.id && !state.isGpsActive
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSelected) SihamPalette.PrimaryEmerald.copy(alpha = 0.15f) else Color.Transparent)
-                                .clickable {
-                                    viewModel.selectCity(city.id)
-                                    showCitySheet = false
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSelected) SihamPalette.PrimaryEmerald.copy(alpha = 0.15f) else Color.Transparent)
+                                    .clickable {
+                                        viewModel.selectCity(city.id)
+                                        showCitySheet = false
+                                    }
+                                    .padding(12.dp)
+                                    .testTag("city_item_${city.id}"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = city.arabicName,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                    Text(
+                                        text = city.country,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = city.arabicName,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                )
-                                Text(
-                                    text = city.country,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = SihamPalette.PrimaryEmerald
-                                )
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = SihamPalette.PrimaryEmerald
+                                    )
+                                }
                             }
                         }
                     }
@@ -464,18 +673,21 @@ fun PrayerTimesScreen(
         }
     }
 
-    // Settings Dialog for Calculation Method & Madhhab
+    // Settings Dialog for Calculation Method, Madhhab, Hijri Offset & Notifications
     if (showSettingsDialog) {
         AlertDialog(
             onDismissRequest = { showSettingsDialog = false },
             title = {
                 Text(
-                    text = "إعدادات الحساب الفلكي",
+                    text = "إعدادات الحساب والتنبيهات",
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text(
                         text = "طريقة الحساب المعتمدة:",
                         style = MaterialTheme.typography.titleSmall,
@@ -485,9 +697,10 @@ fun PrayerTimesScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { viewModel.setCalculationMethod(method) }
-                                .padding(vertical = 6.dp),
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -505,6 +718,8 @@ fun PrayerTimesScreen(
                         }
                     }
 
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
                     Text(
                         text = "المذهب في صلاة العصر:",
                         style = MaterialTheme.typography.titleSmall,
@@ -514,9 +729,10 @@ fun PrayerTimesScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { viewModel.setAsrMethod(asr) }
-                                .padding(vertical = 6.dp),
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -534,27 +750,61 @@ fun PrayerTimesScreen(
                         }
                     }
 
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
                     Text(
                         text = "تعديل التقويم الهجري:",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf(-2, -1, 0, 1, 2).forEach { offset ->
                             FilterChip(
                                 selected = state.hijriOffset == offset,
                                 onClick = { viewModel.setHijriOffset(offset) },
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 label = { Text(if (offset == 0) "0" else (if (offset > 0) "+$offset" else "$offset")) }
                             )
                         }
                     }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "تنبيهات الأذان",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Switch(
+                            checked = state.prayerPreferences.notificationsEnabled,
+                            onCheckedChange = { checked ->
+                                if (checked && !hasNotificationPermission &&
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                ) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                viewModel.setNotificationsEnabled(checked)
+                            },
+                            modifier = Modifier.testTag("prayer_dialog_notifications_switch")
+                        )
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showSettingsDialog = false }) {
+                TextButton(
+                    onClick = { showSettingsDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("تم")
                 }
             }

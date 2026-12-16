@@ -5,6 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.sihamalislam.quran.core.domain.model.AppLanguage
 import com.sihamalislam.quran.core.domain.model.AyahHideLevel
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 
 @Immutable
 data class SihamStrings(
@@ -135,8 +136,26 @@ data class SihamStrings(
     val fontSizeSectionTitle: String,
     val fontSizeSmallLabel: String,
     val fontSizeMediumLabel: String,
-    val fontSizeLargeLabel: String
+    val fontSizeLargeLabel: String,
+    // Prayer Time Notifications
+    val prayerNotificationsSection: String,
+    val prayerNotificationsToggleTitle: String,
+    val prayerNotificationsToggleSubtitle: String,
+    val prayerNotifySelectLabel: String
 ) {
+    fun prayerName(prayer: PrayerType): String = if (isEnglish) {
+        when (prayer) {
+            PrayerType.FAJR -> "Fajr"
+            PrayerType.SUNRISE -> "Sunrise"
+            PrayerType.DHUHR -> "Dhuhr"
+            PrayerType.ASR -> "Asr"
+            PrayerType.MAGHRIB -> "Maghrib"
+            PrayerType.ISHA -> "Isha"
+        }
+    } else {
+        prayer.arabicName
+    }
+
     fun hideLevelLabel(level: AyahHideLevel): String =
         if (isEnglish) level.englishLabel else level.arabicLabel
 
@@ -299,7 +318,11 @@ val ArabicEgStrings = SihamStrings(
     fontSizeSectionTitle = "حجم خط الآيات",
     fontSizeSmallLabel = "صغير",
     fontSizeMediumLabel = "متوسط",
-    fontSizeLargeLabel = "كبير"
+    fontSizeLargeLabel = "كبير",
+    prayerNotificationsSection = "تنبيهات مواقيت الصلاة",
+    prayerNotificationsToggleTitle = "تفعيل إشعارات الأذان",
+    prayerNotificationsToggleSubtitle = "إشعار محلي عند دخول وقت الصلوات الخمس حسب مدينتك",
+    prayerNotifySelectLabel = "الصلوات المفعّلة للتنبيه"
 )
 
 val EnglishStrings = SihamStrings(
@@ -378,7 +401,7 @@ val EnglishStrings = SihamStrings(
     privacyNoticeBody = "Quran text is served strictly from verified local Uthmani assets. All memorization plans, logs, and schedules remain 100% offline on your device.",
     developerSectionTitle = "Developer Info",
     developerNameLabel = "Name",
-    developerNameValue = "عبدالرحمن سامي (Abdelrahman Sami)",
+    developerNameValue = "Abdelrahman Samy",
     developerEmailLabel = "Email",
     developerEmailValue = "abdelrahman1055@gmail.com",
     backContentDesc = "Back",
@@ -428,7 +451,11 @@ val EnglishStrings = SihamStrings(
     fontSizeSectionTitle = "Ayah Font Size",
     fontSizeSmallLabel = "Small",
     fontSizeMediumLabel = "Medium",
-    fontSizeLargeLabel = "Large"
+    fontSizeLargeLabel = "Large",
+    prayerNotificationsSection = "Prayer Time Notifications",
+    prayerNotificationsToggleTitle = "Enable prayer alerts",
+    prayerNotificationsToggleSubtitle = "Local notification when each of the 5 daily prayers begins",
+    prayerNotifySelectLabel = "Prayers to notify"
 )
 
 fun stringsFor(language: AppLanguage): SihamStrings = when (language) {

@@ -3,6 +3,7 @@ package com.sihamalislam.quran.features.prayer.domain.calculator
 import com.batoulapps.adhan.CalculationMethod as AdhanCalculationMethod
 import com.batoulapps.adhan.CalculationParameters
 import com.batoulapps.adhan.Coordinates
+import com.batoulapps.adhan.HighLatitudeRule
 import com.batoulapps.adhan.Madhab
 import com.batoulapps.adhan.PrayerTimes as AdhanPrayerTimes
 import com.batoulapps.adhan.data.DateComponents
@@ -143,6 +144,7 @@ object PrayerTimeCalculator {
             AsrJuristicMethod.STANDARD -> Madhab.SHAFI
             AsrJuristicMethod.HANAFI -> Madhab.HANAFI
         }
+        parameters.highLatitudeRule = HighLatitudeRule.SEVENTH_OF_THE_NIGHT
         return parameters
     }
 

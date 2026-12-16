@@ -11,7 +11,6 @@ import com.sihamalislam.quran.features.adhkar.domain.model.DhikrItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -32,6 +31,12 @@ class AdhkarViewModel(
     private val _selectedCategory = MutableStateFlow<AdhkarCategoryType?>(null)
     private val _searchQuery = MutableStateFlow("")
     private val _showOnlyFavorites = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            adhkarRepository.syncDailyResetIfNeeded()
+        }
+    }
 
     val uiState: StateFlow<AdhkarUiState> = combine(
         adhkarRepository.observeAll(),
@@ -93,12 +98,20 @@ class AdhkarViewModel(
     }
 
     fun resetDhikr(dhikrId: String) {
-        adhkarRepository.resetDhikr(dhikrId)
+        viewModelScope.launch {
+            adhkarRepository.resetDhikr(dhikrId)
+        }
     }
 
     fun resetCategory(category: AdhkarCategoryType) {
         viewModelScope.launch {
             adhkarRepository.resetCategory(category)
+        }
+    }
+
+    fun resetAllCounters() {
+        viewModelScope.launch {
+            adhkarRepository.resetAllCounters()
         }
     }
 

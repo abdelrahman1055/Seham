@@ -40,9 +40,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.sihamalislam.quran.app.di.AppContainer
-import com.sihamalislam.quran.core.design.i18n.ArabicEgStrings
 import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
+import com.sihamalislam.quran.core.design.i18n.stringsFor
 import com.sihamalislam.quran.core.design.theme.SihamTheme
+import com.sihamalislam.quran.core.domain.model.AppLanguage
 import com.sihamalislam.quran.core.domain.model.ReadingPreferences
 import com.sihamalislam.quran.features.audio.AudioScreen
 import com.sihamalislam.quran.features.audio.AudioViewModel
@@ -73,7 +74,12 @@ fun SihamAlIslamRoot(
 ) {
     val preferences by appContainer.preferencesRepository.preferences
         .collectAsStateWithLifecycle(initialValue = ReadingPreferences())
-    val appStrings = ArabicEgStrings
+    val appStrings = stringsFor(preferences.appLanguage)
+    val layoutDirection = if (preferences.appLanguage == AppLanguage.ENGLISH) {
+        LayoutDirection.Ltr
+    } else {
+        LayoutDirection.Rtl
+    }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -101,7 +107,7 @@ fun SihamAlIslamRoot(
     }
 
     CompositionLocalProvider(
-        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalLayoutDirection provides layoutDirection,
         LocalAppStrings provides appStrings
     ) {
         SihamTheme(themeMode = preferences.themeMode) {
@@ -172,9 +178,11 @@ fun SihamAlIslamRoot(
                                 memorizationRepository = appContainer.memorizationRepository
                             )
                         )
+                        val appContext = LocalContext.current.applicationContext
                         val prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel = viewModel(
                             factory = com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel.Factory(
-                                preferencesRepository = appContainer.prayerPreferencesRepository
+                                preferencesRepository = appContainer.prayerPreferencesRepository,
+                                appContext = appContext
                             )
                         )
                         HomeScreen(
@@ -304,7 +312,8 @@ fun SihamAlIslamRoot(
                                 appContext = appContext,
                                 preferencesRepository = appContainer.preferencesRepository,
                                 audioPreferencesRepository = appContainer.audioPreferencesRepository,
-                                audioController = appContainer.audioController
+                                audioController = appContainer.audioController,
+                                prayerPreferencesRepository = appContainer.prayerPreferencesRepository
                             )
                         )
                         SettingsScreen(
@@ -318,9 +327,11 @@ fun SihamAlIslamRoot(
                     }
 
                     composable<PrayerTimesRoute> {
+                        val appContext = LocalContext.current.applicationContext
                         val prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel = viewModel(
                             factory = com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel.Factory(
-                                preferencesRepository = appContainer.prayerPreferencesRepository
+                                preferencesRepository = appContainer.prayerPreferencesRepository,
+                                appContext = appContext
                             )
                         )
                         com.sihamalislam.quran.features.prayer.ui.PrayerTimesScreen(

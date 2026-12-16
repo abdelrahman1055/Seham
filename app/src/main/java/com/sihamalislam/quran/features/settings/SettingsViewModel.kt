@@ -13,6 +13,11 @@ import com.sihamalislam.quran.features.audio.data.AudioPreferences
 import com.sihamalislam.quran.features.audio.data.AudioPreferencesRepository
 import com.sihamalislam.quran.features.audio.player.QuranAudioController
 import com.sihamalislam.quran.features.memorization.notification.MemorizationReminderScheduler
+import com.sihamalislam.quran.features.prayer.data.PrayerPreferencesRepository
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerPreferences
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
+import com.sihamalislam.quran.features.prayer.notification.PrayerNotificationScheduler
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -22,7 +27,8 @@ class SettingsViewModel(
     private val appContext: Context,
     private val preferencesRepository: ReadingPreferencesRepository,
     audioPreferencesRepository: AudioPreferencesRepository,
-    private val audioController: QuranAudioController
+    private val audioController: QuranAudioController,
+    private val prayerPreferencesRepository: PrayerPreferencesRepository? = null
 ) : ViewModel() {
 
     val preferences: StateFlow<ReadingPreferences> = preferencesRepository.preferences
@@ -38,6 +44,14 @@ class SettingsViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = AudioPreferences()
         )
+
+    val prayerPreferences: StateFlow<PrayerPreferences> = (
+        prayerPreferencesRepository?.preferences ?: MutableStateFlow(PrayerPreferences())
+        ).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = PrayerPreferences()
+    )
 
     fun setLanguage(language: AppLanguage) {
         viewModelScope.launch {
@@ -81,11 +95,28 @@ class SettingsViewModel(
         }
     }
 
+    fun setPrayerNotificationsEnabled(enabled: Boolean) {
+        val repo = prayerPreferencesRepository ?: return
+        viewModelScope.launch {
+            repo.setNotificationsEnabled(enabled)
+            runCatching { PrayerNotificationScheduler.rescheduleFromPreferences(appContext) }
+        }
+    }
+
+    fun setPrayerNotificationEnabled(prayer: PrayerType, enabled: Boolean) {
+        val repo = prayerPreferencesRepository ?: return
+        viewModelScope.launch {
+            repo.setPrayerNotificationEnabled(prayer, enabled)
+            runCatching { PrayerNotificationScheduler.rescheduleFromPreferences(appContext) }
+        }
+    }
+
     class Factory(
         private val appContext: Context,
         private val preferencesRepository: ReadingPreferencesRepository,
         private val audioPreferencesRepository: AudioPreferencesRepository,
-        private val audioController: QuranAudioController
+        private val audioController: QuranAudioController,
+        private val prayerPreferencesRepository: PrayerPreferencesRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -93,7 +124,8 @@ class SettingsViewModel(
                 appContext = appContext.applicationContext,
                 preferencesRepository = preferencesRepository,
                 audioPreferencesRepository = audioPreferencesRepository,
-                audioController = audioController
+                audioController = audioController,
+                prayerPreferencesRepository = prayerPreferencesRepository
             ) as T
         }
     }

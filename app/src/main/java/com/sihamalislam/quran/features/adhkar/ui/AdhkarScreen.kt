@@ -143,11 +143,29 @@ fun AdhkarScreen(
                                 viewModel.resetCategory(state.selectedCategory!!)
                                 Toast.makeText(context, "تمت إعادة تعيين عدادات القسم", Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.testTag("adhkar_reset_category_button")
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("adhkar_reset_category_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
                                 contentDescription = "إعادة تعيين العدادات",
+                                tint = extended.goldAccent
+                            )
+                        }
+                    } else if (!isViewingCategory && state.allAdhkar.any { it.currentCount > 0 }) {
+                        IconButton(
+                            onClick = {
+                                viewModel.resetAllCounters()
+                                Toast.makeText(context, "تم تصفير جميع عدادات اليوم", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("adhkar_reset_all_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "تصفير جميع العدادات",
                                 tint = extended.goldAccent
                             )
                         }
@@ -507,12 +525,12 @@ private fun DhikrCard(
             ) {
                 // Secondary Tools: Copy, Share, Favorite, Reset
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
                         onClick = onToggleFavorite,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -524,7 +542,7 @@ private fun DhikrCard(
 
                     IconButton(
                         onClick = onCopy,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
@@ -536,7 +554,7 @@ private fun DhikrCard(
 
                     IconButton(
                         onClick = onShare,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Share,
@@ -549,7 +567,7 @@ private fun DhikrCard(
                     if (item.currentCount > 0) {
                         IconButton(
                             onClick = onReset,
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,

@@ -2,8 +2,15 @@ package com.sihamalislam.quran.features.prayer.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.location.Address
+import android.location.Geocoder
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.Looper
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -17,6 +24,10 @@ import com.sihamalislam.quran.features.prayer.domain.model.NextPrayerInfo
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerPreferences
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerTimes
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
+import com.sihamalislam.quran.features.prayer.notification.PrayerNotificationScheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,9 +35,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
+import kotlin.coroutines.resume
 
 data class PrayerTimesUiState(
     val currentCity: City = EgyptianCitiesCatalog.defaultCity,
@@ -34,14 +50,17 @@ data class PrayerTimesUiState(
     val tomorrowTimes: PrayerTimes? = null,
     val nextPrayerInfo: NextPrayerInfo? = null,
     val isGpsActive: Boolean = false,
+    val isLocatingGps: Boolean = false,
     val calculationMethod: CalculationMethod = CalculationMethod.EGYPTIAN,
     val asrMethod: AsrJuristicMethod = AsrJuristicMethod.STANDARD,
     val hijriOffset: Int = 0,
+    val prayerPreferences: PrayerPreferences = PrayerPreferences(),
     val allCities: List<City> = EgyptianCitiesCatalog.cities
 )
 
 class PrayerTimesViewModel(
-    private val preferencesRepository: PrayerPreferencesRepository
+    private val preferencesRepository: PrayerPreferencesRepository,
+    private val appContext: Context? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PrayerTimesUiState())
@@ -117,7 +136,8 @@ class PrayerTimesViewModel(
             isGpsActive = latestPrefs.useGps,
             calculationMethod = latestPrefs.calculationMethod,
             asrMethod = latestPrefs.asrJuristicMethod,
-            hijriOffset = latestPrefs.hijriDayOffset
+            hijriOffset = latestPrefs.hijriDayOffset,
+            prayerPreferences = latestPrefs
         )
     }
 
@@ -136,70 +156,275 @@ class PrayerTimesViewModel(
     fun selectCity(cityId: String) {
         viewModelScope.launch {
             preferencesRepository.selectCity(cityId)
+            rescheduleAlarmsIfContextAvailable()
         }
     }
 
     fun setCalculationMethod(method: CalculationMethod) {
         viewModelScope.launch {
             preferencesRepository.setCalculationMethod(method)
+            rescheduleAlarmsIfContextAvailable()
         }
     }
 
     fun setAsrMethod(method: AsrJuristicMethod) {
         viewModelScope.launch {
             preferencesRepository.setAsrMethod(method)
+            rescheduleAlarmsIfContextAvailable()
         }
     }
 
     fun setHijriOffset(offset: Int) {
         viewModelScope.launch {
             preferencesRepository.setHijriOffset(offset)
+            rescheduleAlarmsIfContextAvailable()
         }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setNotificationsEnabled(enabled)
+            rescheduleAlarmsIfContextAvailable()
+        }
+    }
+
+    fun setPrayerNotificationEnabled(prayer: PrayerType, enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setPrayerNotificationEnabled(prayer, enabled)
+            rescheduleAlarmsIfContextAvailable()
+        }
+    }
+
+    private suspend fun rescheduleAlarmsIfContextAvailable() {
+        val ctx = appContext ?: return
+        runCatching { PrayerNotificationScheduler.rescheduleFromPreferences(ctx) }
     }
 
     @SuppressLint("MissingPermission")
     fun updateWithGpsLocation(context: Context, onResult: (Boolean, String) -> Unit) {
-        runCatching {
-            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            if (lm == null) {
-                onResult(false, "خدمة الموقع الجغرافي غير متوفرة")
-                return
-            }
+        val appCtx = context.applicationContext
+        val lm = appCtx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (lm == null) {
+            onResult(false, "خدمة الموقع الجغرافي غير متوفرة")
+            return
+        }
 
-            val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-            var bestLocation: Location? = null
-            for (p in providers) {
-                if (lm.isProviderEnabled(p)) {
-                    val loc = lm.getLastKnownLocation(p)
-                    if (loc != null && (bestLocation == null || loc.accuracy < bestLocation!!.accuracy)) {
-                        bestLocation = loc
-                    }
-                }
-            }
+        _uiState.value = _uiState.value.copy(isLocatingGps = true)
+        viewModelScope.launch {
+            try {
+                val activeLocation = requestFreshLocation(appCtx, lm)
+                val resolvedLocation = activeLocation ?: findBestLastKnownLocation(lm)
 
-            if (bestLocation != null) {
-                viewModelScope.launch {
-                    preferencesRepository.setGpsLocation(
-                        lat = bestLocation.latitude,
-                        lng = bestLocation.longitude,
-                        cityName = "موقعي الحالي (GPS)"
+                if (resolvedLocation != null) {
+                    val cityName = resolveArabicCityName(
+                        context = appCtx,
+                        latitude = resolvedLocation.latitude,
+                        longitude = resolvedLocation.longitude
                     )
+                    preferencesRepository.setGpsLocation(
+                        lat = resolvedLocation.latitude,
+                        lng = resolvedLocation.longitude,
+                        cityName = cityName
+                    )
+                    runCatching { PrayerNotificationScheduler.rescheduleFromPreferences(appCtx) }
                     onResult(true, "تم تحديد الموقع بنجاح")
+                } else {
+                    onResult(false, "تعذر الحصول على إحداثيات GPS. يمكنك اختيار مدينتك يدوياً.")
                 }
-            } else {
+            } catch (_: SecurityException) {
+                onResult(false, "يرجى منح إذن الوصول إلى الموقع الجغرافي")
+            } catch (_: Exception) {
                 onResult(false, "تعذر الحصول على إحداثيات GPS. يمكنك اختيار مدينتك يدوياً.")
+            } finally {
+                _uiState.value = _uiState.value.copy(isLocatingGps = false)
             }
-        }.onFailure {
-            onResult(false, "يرجى منح إذن الوصول إلى الموقع الجغرافي")
         }
     }
 
+    @SuppressLint("MissingPermission")
+    private suspend fun requestFreshLocation(context: Context, lm: LocationManager): Location? {
+        val enabledProviders = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                runCatching { lm.allProviders.contains(LocationManager.FUSED_PROVIDER) && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) }.getOrDefault(false)
+            ) {
+                add(LocationManager.FUSED_PROVIDER)
+            }
+            if (runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)) {
+                add(LocationManager.GPS_PROVIDER)
+            }
+            if (runCatching { lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)) {
+                add(LocationManager.NETWORK_PROVIDER)
+            }
+        }
+        if (enabledProviders.isEmpty()) return null
+
+        return withTimeoutOrNull(GPS_TIMEOUT_MS) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                requestCurrentLocationApi30(context, lm, enabledProviders)
+            } else {
+                requestSingleUpdateLegacy(lm, enabledProviders)
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun requestCurrentLocationApi30(
+        context: Context,
+        lm: LocationManager,
+        providers: List<String>
+    ): Location? = coroutineScope {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@coroutineScope null
+        // Race FUSED / NETWORK / GPS and return first non-null location (preferring FUSED or GPS if immediate)
+        val primary = providers.first()
+        val firstAttempt = async {
+            awaitGetCurrentLocation(context, lm, primary)
+        }
+        val primaryResult = firstAttempt.await()
+        if (primaryResult != null) return@coroutineScope primaryResult
+
+        for (fallbackProvider in providers.drop(1)) {
+            val loc = awaitGetCurrentLocation(context, lm, fallbackProvider)
+            if (loc != null) return@coroutineScope loc
+        }
+        null
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun awaitGetCurrentLocation(
+        context: Context,
+        lm: LocationManager,
+        provider: String
+    ): Location? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return suspendCancellableCoroutine { cont ->
+            val signal = CancellationSignal()
+            cont.invokeOnCancellation { signal.cancel() }
+            try {
+                lm.getCurrentLocation(
+                    provider,
+                    signal,
+                    context.mainExecutor
+                ) { location ->
+                    if (cont.isActive) {
+                        cont.resume(location)
+                    }
+                }
+            } catch (_: Exception) {
+                if (cont.isActive) cont.resume(null)
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission")
+    private suspend fun requestSingleUpdateLegacy(
+        lm: LocationManager,
+        providers: List<String>
+    ): Location? = suspendCancellableCoroutine { cont ->
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                runCatching { lm.removeUpdates(this) }
+                if (cont.isActive) cont.resume(location)
+            }
+
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
+        cont.invokeOnCancellation {
+            runCatching { lm.removeUpdates(listener) }
+        }
+        var registeredAny = false
+        for (provider in providers) {
+            runCatching {
+                lm.requestLocationUpdates(
+                    provider,
+                    0L,
+                    0f,
+                    listener,
+                    Looper.getMainLooper()
+                )
+                registeredAny = true
+            }
+        }
+        if (!registeredAny && cont.isActive) {
+            cont.resume(null)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun findBestLastKnownLocation(lm: LocationManager): Location? {
+        val providers = listOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER
+        )
+        var bestLocation: Location? = null
+        for (p in providers) {
+            if (runCatching { lm.isProviderEnabled(p) }.getOrDefault(false)) {
+                val loc = runCatching { lm.getLastKnownLocation(p) }.getOrNull()
+                if (loc != null && (bestLocation == null || loc.accuracy < bestLocation.accuracy)) {
+                    bestLocation = loc
+                }
+            }
+        }
+        return bestLocation
+    }
+
+    private suspend fun resolveArabicCityName(
+        context: Context,
+        latitude: Double,
+        longitude: Double
+    ): String {
+        val fallback = "موقعي الحالي (GPS)"
+        if (!runCatching { Geocoder.isPresent() }.getOrDefault(false)) return fallback
+
+        val address: Address? = withTimeoutOrNull(GEOCODER_TIMEOUT_MS) {
+            runCatching {
+                val geocoder = Geocoder(context, Locale("ar"))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    suspendCancellableCoroutine { cont ->
+                        geocoder.getFromLocation(latitude, longitude, 1, object : Geocoder.GeocodeListener {
+                            override fun onGeocode(addresses: MutableList<Address>) {
+                                if (cont.isActive) cont.resume(addresses.firstOrNull())
+                            }
+
+                            override fun onError(errorMessage: String?) {
+                                if (cont.isActive) cont.resume(null)
+                            }
+                        })
+                    }
+                } else {
+                    withContext(Dispatchers.IO) {
+                        @Suppress("DEPRECATION")
+                        geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull()
+                    }
+                }
+            }.getOrNull()
+        }
+
+        val name = address?.locality
+            ?: address?.subAdminArea
+            ?: address?.adminArea
+            ?: address?.countryName
+        return name?.takeIf { it.isNotBlank() } ?: fallback
+    }
+
     class Factory(
-        private val preferencesRepository: PrayerPreferencesRepository
+        private val preferencesRepository: PrayerPreferencesRepository,
+        private val appContext: Context? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return PrayerTimesViewModel(preferencesRepository) as T
+            return PrayerTimesViewModel(
+                preferencesRepository = preferencesRepository,
+                appContext = appContext?.applicationContext
+            ) as T
         }
+    }
+
+    private companion object {
+        const val GPS_TIMEOUT_MS = 8_000L
+        const val GEOCODER_TIMEOUT_MS = 3_000L
     }
 }

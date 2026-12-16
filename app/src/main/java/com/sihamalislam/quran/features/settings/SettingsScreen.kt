@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
@@ -60,9 +61,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
+import com.sihamalislam.quran.core.domain.model.AppLanguage
 import com.sihamalislam.quran.core.domain.model.ReadingFontSizePreset
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
 import com.sihamalislam.quran.features.audio.data.RecitersCatalog
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -74,6 +77,7 @@ fun SettingsScreen(
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val audioPrefs by viewModel.audioPreferences.collectAsStateWithLifecycle()
+    val prayerPrefs by viewModel.prayerPreferences.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
     val extended = LocalSihamExtendedColors.current
     val accentColor = if (extended.isDarkSurface) {
@@ -146,6 +150,37 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                // Language selector (Arabic / English)
+                item {
+                    SettingsCard(
+                        icon = Icons.Rounded.Language,
+                        title = strings.languageSection,
+                        accentColor = accentColor,
+                        modifier = Modifier.testTag("settings_language_card")
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AppLanguage.entries.forEach { language ->
+                                FilterChip(
+                                    selected = prefs.appLanguage == language,
+                                    onClick = { viewModel.setLanguage(language) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("settings_language_${language.name.lowercase()}"),
+                                    label = {
+                                        Text(
+                                            if (strings.isEnglish) language.englishLabel else language.arabicLabel
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Theme selector (System / Light / Dark / Warm Night)
                 item {
                     SettingsCard(
@@ -413,6 +448,108 @@ fun SettingsScreen(
                                 tagPrefix = "reminder_min",
                                 modifier = Modifier.weight(1f)
                             )
+                        }
+                    }
+                }
+
+                // Prayer Time (Adhan) Notifications
+                item {
+                    SettingsCard(
+                        icon = Icons.Rounded.NotificationsActive,
+                        title = strings.prayerNotificationsSection,
+                        accentColor = accentColor,
+                        modifier = Modifier.testTag("settings_prayer_notifications_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = strings.prayerNotificationsToggleTitle,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = strings.prayerNotificationsToggleSubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = prayerPrefs.notificationsEnabled,
+                                onCheckedChange = { checked ->
+                                    if (checked && !hasNotificationPermission &&
+                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                    ) {
+                                        notificationPermissionLauncher.launch(
+                                            Manifest.permission.POST_NOTIFICATIONS
+                                        )
+                                    }
+                                    viewModel.setPrayerNotificationsEnabled(checked)
+                                },
+                                modifier = Modifier.testTag("settings_prayer_notifications_switch")
+                            )
+                        }
+
+                        if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = strings.notificationPermissionNotice,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            notificationPermissionLauncher.launch(
+                                                Manifest.permission.POST_NOTIFICATIONS
+                                            )
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text(strings.grantPermission)
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = strings.prayerNotifySelectLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PrayerType.dailyObligatoryPrayers.forEach { prayer ->
+                                val active = prayerPrefs.isPrayerToggleActive(prayer)
+                                FilterChip(
+                                    selected = active,
+                                    enabled = prayerPrefs.notificationsEnabled,
+                                    onClick = {
+                                        viewModel.setPrayerNotificationEnabled(prayer, !active)
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("settings_prayer_notify_${prayer.name.lowercase()}"),
+                                    label = { Text(strings.prayerName(prayer)) }
+                                )
+                            }
                         }
                     }
                 }

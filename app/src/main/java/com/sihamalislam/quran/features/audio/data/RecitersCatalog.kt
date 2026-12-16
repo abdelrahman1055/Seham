@@ -27,6 +27,66 @@ object RecitersCatalog {
             nameArabic = "عبد الباسط عبد الصمد",
             styleArabic = "مرتل • ١٩٢ ك.بت/ث",
             baseUrl = "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps"
+        ),
+        Reciter(
+            id = "MaherAlMuaiqly128kbps",
+            nameArabic = "ماهر المعيقلي",
+            styleArabic = "مرتل • ١٢٨ ك.بت/ث",
+            baseUrl = "https://everyayah.com/data/MaherAlMuaiqly128kbps"
+        ),
+        Reciter(
+            id = "Ghamadi_40kbps",
+            nameArabic = "سعد الغامدي",
+            styleArabic = "مرتل • ٤٠ ك.بت/ث",
+            baseUrl = "https://everyayah.com/data/Ghamadi_40kbps"
+        ),
+        Reciter(
+            id = "Abdurrahmaan_As-Sudais_192kbps",
+            nameArabic = "عبد الرحمن السديس",
+            styleArabic = "مرتل • ١٩٢ ك.بت/ث",
+            baseUrl = "https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps"
+        ),
+        Reciter(
+            id = "Saood_ash-Shuraym_128kbps",
+            nameArabic = "سعود الشريم",
+            styleArabic = "مرتل • ١٢٨ ك.بت/ث",
+            baseUrl = "https://everyayah.com/data/Saood_ash-Shuraym_128kbps"
+        ),
+        Reciter(
+            id = "Dussary_128kbps",
+            nameArabic = "ياسر الدوسري",
+            styleArabic = "مرتل • ١٢٨ ك.بت/ث",
+            baseUrl = "https://everyayah.com/data/Dussary_128kbps"
+        ),
+        Reciter(
+            id = "Nasser_Alqatami_128kbps",
+            nameArabic = "ناصر القطامي",
+            styleArabic = "مرتل • ١٢٨ ك.بت/ث",
+            baseUrl = "https://everyayah.com/data/Nasser_Alqatami_128kbps"
+        ),
+        Reciter(
+            id = "Hudhaify_128kbps",
+            nameArabic = "علي الحذيفي",
+            styleArabic = "مرتل • ١٢٨ ك.بت/ث",
+            baseUrl = "https://everyayah.com/data/Hudhaify_128kbps"
+        ),
+        Reciter(
+            id = "Abu_Bakr_Ash-Shaatree_128kbps",
+            nameArabic = "أبو بكر الشاطري",
+            styleArabic = "مرتل • ١٢٨ ك.بت/ث",
+            baseUrl = "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps"
+        ),
+        Reciter(
+            id = "Muhammad_Jibreel_128kbps",
+            nameArabic = "محمد جبريل",
+            styleArabic = "مرتل • ١٢٨ ك.بت/ث",
+            baseUrl = "https://everyayah.com/data/Muhammad_Jibreel_128kbps"
+        ),
+        Reciter(
+            id = "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net",
+            nameArabic = "أحمد بن علي العجمي",
+            styleArabic = "مرتل • ١٢٨ ك.بت/ث",
+            baseUrl = "https://everyayah.com/data/Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net"
         )
     )
 

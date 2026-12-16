@@ -12,7 +12,18 @@ enum class PrayerType(val arabicName: String) {
     DHUHR("الظهر"),
     ASR("العصر"),
     MAGHRIB("المغرب"),
-    ISHA("العشاء")
+    ISHA("العشاء");
+
+    companion object {
+        /** الصلوات الخمس المفروضة (بدون الشروق) المستخدمة في تنبيهات الأذان. */
+        val dailyObligatoryPrayers: List<PrayerType> = listOf(
+            FAJR,
+            DHUHR,
+            ASR,
+            MAGHRIB,
+            ISHA
+        )
+    }
 }
 
 /**
@@ -99,7 +110,7 @@ data class NextPrayerInfo(
 )
 
 /**
- * تفضيلات المستخدم لمواقيت الصلاة والقبلة، محفوظة في DataStore.
+ * تفضيلات المستخدم لمواقيت الصلاة والقبلة والتنبيهات، محفوظة في DataStore.
  */
 data class PrayerPreferences(
     val selectedCityId: String = DEFAULT_CITY_ID,
@@ -109,8 +120,28 @@ data class PrayerPreferences(
     val useGps: Boolean = false,
     val customLatitude: Double? = null,
     val customLongitude: Double? = null,
-    val customCityName: String? = null
+    val customCityName: String? = null,
+    val notificationsEnabled: Boolean = false,
+    val notifyFajr: Boolean = true,
+    val notifyDhuhr: Boolean = true,
+    val notifyAsr: Boolean = true,
+    val notifyMaghrib: Boolean = true,
+    val notifyIsha: Boolean = true
 ) {
+    fun isNotificationEnabledFor(prayer: PrayerType): Boolean {
+        if (!notificationsEnabled) return false
+        return isPrayerToggleActive(prayer)
+    }
+
+    fun isPrayerToggleActive(prayer: PrayerType): Boolean = when (prayer) {
+        PrayerType.FAJR -> notifyFajr
+        PrayerType.SUNRISE -> false
+        PrayerType.DHUHR -> notifyDhuhr
+        PrayerType.ASR -> notifyAsr
+        PrayerType.MAGHRIB -> notifyMaghrib
+        PrayerType.ISHA -> notifyIsha
+    }
+
     companion object {
         const val DEFAULT_CITY_ID = "cairo"
     }

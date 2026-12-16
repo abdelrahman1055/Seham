@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
 import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerPreferences
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -20,8 +21,8 @@ private val Context.prayerPreferencesDataStore: DataStore<Preferences> by prefer
 )
 
 /**
- * حفظ وقراءة تفضيلات مواقيت الصلاة والقبلة: المدينة، طريقة الحساب، مذهب العصر،
- * تعديل التقويم الهجري، وموقع GPS إن اختاره المستخدم.
+ * حفظ وقراءة تفضيلات مواقيت الصلاة والقبلة والتنبيهات: المدينة، طريقة الحساب، مذهب العصر،
+ * تعديل التقويم الهجري، موقع GPS، وتنبيهات الصلوات الخمس.
  */
 class PrayerPreferencesRepository(private val context: Context) {
 
@@ -34,6 +35,12 @@ class PrayerPreferencesRepository(private val context: Context) {
         val CUSTOM_LATITUDE = doublePreferencesKey("custom_latitude")
         val CUSTOM_LONGITUDE = doublePreferencesKey("custom_longitude")
         val CUSTOM_CITY_NAME = stringPreferencesKey("custom_city_name")
+        val NOTIFICATIONS_ENABLED = booleanPreferencesKey("prayer_notifications_enabled")
+        val NOTIFY_FAJR = booleanPreferencesKey("prayer_notify_fajr")
+        val NOTIFY_DHUHR = booleanPreferencesKey("prayer_notify_dhuhr")
+        val NOTIFY_ASR = booleanPreferencesKey("prayer_notify_asr")
+        val NOTIFY_MAGHRIB = booleanPreferencesKey("prayer_notify_maghrib")
+        val NOTIFY_ISHA = booleanPreferencesKey("prayer_notify_isha")
     }
 
     val preferences: Flow<PrayerPreferences> = context.prayerPreferencesDataStore.data.map { prefs ->
@@ -50,7 +57,13 @@ class PrayerPreferencesRepository(private val context: Context) {
             useGps = prefs[Keys.USE_GPS] ?: false,
             customLatitude = prefs[Keys.CUSTOM_LATITUDE],
             customLongitude = prefs[Keys.CUSTOM_LONGITUDE],
-            customCityName = prefs[Keys.CUSTOM_CITY_NAME]
+            customCityName = prefs[Keys.CUSTOM_CITY_NAME],
+            notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: false,
+            notifyFajr = prefs[Keys.NOTIFY_FAJR] ?: true,
+            notifyDhuhr = prefs[Keys.NOTIFY_DHUHR] ?: true,
+            notifyAsr = prefs[Keys.NOTIFY_ASR] ?: true,
+            notifyMaghrib = prefs[Keys.NOTIFY_MAGHRIB] ?: true,
+            notifyIsha = prefs[Keys.NOTIFY_ISHA] ?: true
         )
     }
 
@@ -97,6 +110,26 @@ class PrayerPreferencesRepository(private val context: Context) {
             prefs.remove(Keys.CUSTOM_LATITUDE)
             prefs.remove(Keys.CUSTOM_LONGITUDE)
             prefs.remove(Keys.CUSTOM_CITY_NAME)
+        }
+    }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        context.prayerPreferencesDataStore.edit { prefs ->
+            prefs[Keys.NOTIFICATIONS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setPrayerNotificationEnabled(prayer: PrayerType, enabled: Boolean) {
+        val key = when (prayer) {
+            PrayerType.FAJR -> Keys.NOTIFY_FAJR
+            PrayerType.DHUHR -> Keys.NOTIFY_DHUHR
+            PrayerType.ASR -> Keys.NOTIFY_ASR
+            PrayerType.MAGHRIB -> Keys.NOTIFY_MAGHRIB
+            PrayerType.ISHA -> Keys.NOTIFY_ISHA
+            PrayerType.SUNRISE -> return
+        }
+        context.prayerPreferencesDataStore.edit { prefs ->
+            prefs[key] = enabled
         }
     }
 
