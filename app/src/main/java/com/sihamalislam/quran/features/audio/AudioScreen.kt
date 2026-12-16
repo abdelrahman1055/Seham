@@ -130,6 +130,7 @@ fun AudioScreen(
                 onRequestDownloadSize = viewModel::requestDownloadSizePrompt,
                 onConfirmDownload = viewModel::confirmDownloadSurah,
                 onDismissDownloadPrompt = viewModel::dismissDownloadPrompt,
+                onCancelDownload = viewModel::cancelDownload,
                 onDeleteDownload = viewModel::deleteDownload,
                 onClearDownloadError = viewModel::clearDownloadError,
                 modifier = modifier
@@ -156,6 +157,7 @@ private fun AudioScreenContent(
     onRequestDownloadSize: () -> Unit,
     onConfirmDownload: () -> Unit,
     onDismissDownloadPrompt: () -> Unit,
+    onCancelDownload: (String, Int) -> Unit,
     onDeleteDownload: (String, Int) -> Unit,
     onClearDownloadError: () -> Unit,
     modifier: Modifier = Modifier
@@ -307,6 +309,9 @@ private fun AudioScreenContent(
                             onResumeSaved()
                         },
                         onRequestDownload = onRequestDownloadSize,
+                        onCancelDownload = {
+                            onCancelDownload(state.playback.reciterId, state.selectedSurahNumber)
+                        },
                         onDeleteDownload = {
                             onDeleteDownload(state.playback.reciterId, state.selectedSurahNumber)
                         },
@@ -600,6 +605,7 @@ private fun SurahAudioControlsCard(
     downloadError: String?,
     onResumeSaved: () -> Unit,
     onRequestDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
     onDeleteDownload: () -> Unit,
     onDismissError: () -> Unit
 ) {
@@ -651,14 +657,31 @@ private fun SurahAudioControlsCard(
                     val progress = if (download.totalAyahs > 0) {
                         download.downloadedAyahs.toFloat() / download.totalAyahs
                     } else 0f
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = "جارٍ التحميل: ${download.downloadedAyahs} / ${download.totalAyahs} آية",
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                    val percent = (progress * 100).toInt()
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "جارٍ التحميل: ${download.downloadedAyahs} / ${download.totalAyahs} آية ($percent%)",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            TextButton(
+                                onClick = onCancelDownload,
+                                modifier = Modifier
+                                    .heightIn(min = 40.dp)
+                                    .testTag("cancel_download_button")
+                            ) {
+                                Text("إلغاء التنزيل", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
 
                 download?.status == DownloadStatus.DOWNLOADED -> {

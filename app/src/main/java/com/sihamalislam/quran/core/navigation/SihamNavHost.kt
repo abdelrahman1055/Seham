@@ -172,8 +172,14 @@ fun SihamAlIslamRoot(
                                 memorizationRepository = appContainer.memorizationRepository
                             )
                         )
+                        val prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel = viewModel(
+                            factory = com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel.Factory(
+                                preferencesRepository = appContainer.prayerPreferencesRepository
+                            )
+                        )
                         HomeScreen(
                             viewModel = homeViewModel,
+                            prayerViewModel = prayerViewModel,
                             onOpenReader = { surah, ayah ->
                                 navController.navigate(ReaderRoute(surahNumber = surah, ayahNumber = ayah))
                             },
@@ -191,6 +197,18 @@ fun SihamAlIslamRoot(
                             },
                             onOpenSettings = {
                                 navigateTopLevel(SettingsRoute)
+                            },
+                            onOpenPrayerTimes = {
+                                navController.navigate(PrayerTimesRoute)
+                            },
+                            onOpenQibla = {
+                                navController.navigate(QiblaRoute)
+                            },
+                            onOpenAdhkar = {
+                                navController.navigate(AdhkarRoute)
+                            },
+                            onOpenTasbeeh = {
+                                navController.navigate(TasbeehRoute)
                             }
                         )
                     }
@@ -296,6 +314,58 @@ fun SihamAlIslamRoot(
                                     navigateTopLevel(HomeRoute)
                                 }
                             }
+                        )
+                    }
+
+                    composable<PrayerTimesRoute> {
+                        val prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel = viewModel(
+                            factory = com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel.Factory(
+                                preferencesRepository = appContainer.prayerPreferencesRepository
+                            )
+                        )
+                        com.sihamalislam.quran.features.prayer.ui.PrayerTimesScreen(
+                            viewModel = prayerViewModel,
+                            onNavigateBack = { navController.popBackStack() },
+                            onOpenQibla = { navController.navigate(QiblaRoute) }
+                        )
+                    }
+
+                    composable<QiblaRoute> {
+                        val appContext = LocalContext.current.applicationContext
+                        val qiblaViewModel: com.sihamalislam.quran.features.qibla.ui.QiblaViewModel = viewModel(
+                            factory = com.sihamalislam.quran.features.qibla.ui.QiblaViewModel.Factory(
+                                preferencesRepository = appContainer.prayerPreferencesRepository,
+                                sensorManager = appContainer.qiblaSensorManager,
+                                appContext = appContext
+                            )
+                        )
+                        com.sihamalislam.quran.features.qibla.ui.QiblaScreen(
+                            viewModel = qiblaViewModel,
+                            onNavigateBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable<AdhkarRoute> {
+                        val adhkarViewModel: com.sihamalislam.quran.features.adhkar.ui.AdhkarViewModel = viewModel(
+                            factory = com.sihamalislam.quran.features.adhkar.ui.AdhkarViewModel.Factory(
+                                repository = appContainer.adhkarRepository
+                            )
+                        )
+                        com.sihamalislam.quran.features.adhkar.ui.AdhkarScreen(
+                            viewModel = adhkarViewModel,
+                            onNavigateBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable<TasbeehRoute> {
+                        val tasbeehViewModel: com.sihamalislam.quran.features.tasbeeh.ui.TasbeehViewModel = viewModel(
+                            factory = com.sihamalislam.quran.features.tasbeeh.ui.TasbeehViewModel.Factory(
+                                repository = appContainer.tasbeehPreferencesRepository
+                            )
+                        )
+                        com.sihamalislam.quran.features.tasbeeh.ui.TasbeehScreen(
+                            viewModel = tasbeehViewModel,
+                            onNavigateBack = { navController.popBackStack() }
                         )
                     }
                 }

@@ -31,7 +31,7 @@ import com.sihamalislam.quran.core.database.entity.SurahEntity
         MemorizationDailyLogEntity::class
     ],
     version = 3,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class SihamDatabase : RoomDatabase() {
     abstract fun quranDao(): QuranDao

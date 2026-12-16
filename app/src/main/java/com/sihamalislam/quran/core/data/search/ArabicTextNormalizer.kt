@@ -6,7 +6,7 @@ package com.sihamalislam.quran.core.data.search
  */
 object ArabicTextNormalizer {
 
-    fun normalize(input: String, daggerAsAlif: Boolean): String {
+    fun normalize(input: String, daggerAsAlif: Boolean = true): String {
         if (input.isEmpty()) return ""
         val sb = StringBuilder(input.length)
         var lastWasSpace = true

@@ -46,12 +46,12 @@ enum class ReadingDisplayMode(val arabicLabel: String) {
 data class Surah(
     val number: Int,
     val nameArabic: String,
-    val transliteration: String,
-    val revelationType: RevelationType,
+    val transliteration: String = "",
+    val revelationType: RevelationType = RevelationType.MECCAN,
     val ayahCount: Int,
-    val startGlobalIndex: Int,
-    val startPage: Int,
-    val startJuz: Int
+    val startGlobalIndex: Int = 1,
+    val startPage: Int = 1,
+    val startJuz: Int = 1
 )
 
 data class Ayah(
@@ -124,6 +124,12 @@ enum class AyahHideLevel(val arabicLabel: String, val englishLabel: String) {
     COMPLETELY_HIDDEN("مفيش حاجة", "Fully Hidden")
 }
 
+data class DailyWirdHistoryEntry(
+    val dateEpochDay: Long,
+    val completedPages: Int,
+    val targetPages: Int
+)
+
 data class ReadingPreferences(
     val position: ReadingPosition = ReadingPosition(),
     val recentPositions: List<RecentReadingPosition> = emptyList(),
@@ -134,6 +140,8 @@ data class ReadingPreferences(
     val keepScreenOn: Boolean = true,
     val dailyWirdTargetPages: Int = 4,
     val dailyWirdCompletedPages: Int = 0,
+    val lastWirdEpochDay: Long = 0L,
+    val wirdHistory: List<DailyWirdHistoryEntry> = emptyList(),
     val memorizedSurahsCount: Int = 0,
     val appLanguage: AppLanguage = AppLanguage.ARABIC_EG,
     val memorizationReminderEnabled: Boolean = false,

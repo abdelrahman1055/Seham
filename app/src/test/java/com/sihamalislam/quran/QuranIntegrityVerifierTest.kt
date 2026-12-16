@@ -3,6 +3,7 @@ package com.sihamalislam.quran
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.sihamalislam.quran.core.data.integrity.AndroidQuranAssetSource
+import com.sihamalislam.quran.core.data.integrity.ChecksumOutcome
 import com.sihamalislam.quran.core.data.integrity.QuranAssetSource
 import com.sihamalislam.quran.core.data.integrity.QuranIntegrityVerifier
 import com.sihamalislam.quran.core.data.integrity.VerificationOutcome
@@ -113,5 +114,58 @@ class QuranIntegrityVerifierTest {
             pauseMarks = ""
         )
         assertEquals("وَٱلتِّينِ وَٱلزَّيْتُونِ", formatDisplayUthmaniText(tin1))
+    }
+
+    @Test
+    fun `parseMetadataXml rejects XXE DOCTYPE and ENTITY declarations`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val verifier = QuranIntegrityVerifier(AndroidQuranAssetSource(context.assets))
+
+        val xxePayload = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE foo [
+              <!ENTITY secret SYSTEM "file:///etc/passwd">
+            ]>
+            <quran><suras><sura index="1" ayas="7" name="الفاتحة" tname="Al-Faatiha" type="Meccan"/></suras></quran>
+        """.trimIndent().toByteArray(Charsets.UTF_8)
+
+        val result = runCatching { verifier.parseMetadataXml(xxePayload) }
+        assertTrue("Expected XXE XML to be rejected", result.isFailure)
+        assertTrue(result.exceptionOrNull() is SecurityException)
+    }
+
+    @Test
+    fun `parseMetadataXml fails safely on malformed xml`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val verifier = QuranIntegrityVerifier(AndroidQuranAssetSource(context.assets))
+
+        val malformed = "<quran><suras><sura index=\"bad\"></quran>".toByteArray(Charsets.UTF_8)
+        val result = runCatching { verifier.parseMetadataXml(malformed) }
+        assertTrue("Expected malformed XML to fail cleanly", result.isFailure)
+    }
+
+    @Test
+    fun `verifyChecksumsOnly succeeds for bundled assets and fails on tampered metadata`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val realSource = AndroidQuranAssetSource(context.assets)
+        val validResult = QuranIntegrityVerifier(realSource).verifyChecksumsOnly()
+        assertTrue(validResult is ChecksumOutcome.Match)
+
+        val tamperedSource = object : QuranAssetSource {
+            override fun readAssetBytes(fileName: String): ByteArray {
+                val bytes = realSource.readAssetBytes(fileName)
+                return if (fileName == QuranIntegrityVerifier.METADATA_FILE) {
+                    bytes.copyOf(bytes.size - 4)
+                } else {
+                    bytes
+                }
+            }
+        }
+        val failedResult = QuranIntegrityVerifier(tamperedSource).verifyChecksumsOnly()
+        assertTrue(failedResult is ChecksumOutcome.Failure)
+        assertEquals(
+            "CHECKSUM_MISMATCH_METADATA",
+            (failedResult as ChecksumOutcome.Failure).failure.code
+        )
     }
 }

@@ -25,3 +25,15 @@ data object MemorizationRoute
 
 @Serializable
 data object SettingsRoute
+
+@Serializable
+data object PrayerTimesRoute
+
+@Serializable
+data object QiblaRoute
+
+@Serializable
+data object AdhkarRoute
+
+@Serializable
+data object TasbeehRoute

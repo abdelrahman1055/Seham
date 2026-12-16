@@ -22,9 +22,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.ExposurePlus1
+import androidx.compose.material.icons.rounded.Grain
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LightMode
@@ -60,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,16 +81,24 @@ import com.sihamalislam.quran.core.domain.model.QuranDatasetMeta
 import com.sihamalislam.quran.core.domain.model.QuranIntegrityState
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
 import com.sihamalislam.quran.core.domain.model.RecentReadingPosition
+import com.sihamalislam.quran.features.prayer.domain.model.NextPrayerInfo
+import com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel
+import com.sihamalislam.quran.features.prayer.ui.components.formatTime12h
 
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel? = null,
     onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit,
     onOpenSurahs: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAudio: () -> Unit,
     onOpenMemorization: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenPrayerTimes: () -> Unit = {},
+    onOpenQibla: () -> Unit = {},
+    onOpenAdhkar: () -> Unit = {},
+    onOpenTasbeeh: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -116,7 +129,7 @@ fun HomeScreen(
         is QuranIntegrityState.Failed -> {
             QuranIntegrityHaltedScreen(
                 failure = integrity.failure,
-                onRetry = viewModel::verifyQuranDataset,
+                onRetry = viewModel::retryIntegrityCheck,
                 modifier = modifier
             )
         }
@@ -125,12 +138,17 @@ fun HomeScreen(
             HomeSuccessContent(
                 state = state,
                 meta = integrity.meta,
+                prayerViewModel = prayerViewModel,
                 onOpenReader = onOpenReader,
                 onOpenSurahs = onOpenSurahs,
                 onOpenSearch = onOpenSearch,
                 onOpenAudio = onOpenAudio,
                 onOpenMemorization = onOpenMemorization,
                 onOpenSettings = onOpenSettings,
+                onOpenPrayerTimes = onOpenPrayerTimes,
+                onOpenQibla = onOpenQibla,
+                onOpenAdhkar = onOpenAdhkar,
+                onOpenTasbeeh = onOpenTasbeeh,
                 onIncrementWird = viewModel::incrementDailyWirdPage,
                 onCycleTheme = viewModel::cycleThemeMode,
                 modifier = modifier
@@ -144,12 +162,17 @@ fun HomeScreen(
 private fun HomeSuccessContent(
     state: HomeUiState,
     meta: QuranDatasetMeta,
+    prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel? = null,
     onOpenReader: (surahNumber: Int, ayahNumber: Int) -> Unit,
     onOpenSurahs: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAudio: () -> Unit,
     onOpenMemorization: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPrayerTimes: () -> Unit = {},
+    onOpenQibla: () -> Unit = {},
+    onOpenAdhkar: () -> Unit = {},
+    onOpenTasbeeh: () -> Unit = {},
     onIncrementWird: () -> Unit,
     onCycleTheme: () -> Unit,
     modifier: Modifier = Modifier
@@ -157,6 +180,7 @@ private fun HomeSuccessContent(
     var showIntegrityDialog by remember { mutableStateOf(false) }
     val strings = LocalAppStrings.current
     val extended = LocalSihamExtendedColors.current
+    val prayerUiState = prayerViewModel?.uiState?.collectAsStateWithLifecycle()?.value
     val recentThree = remember(state.preferences.recentPositions) {
         state.preferences.recentPositions.take(3)
     }
@@ -259,6 +283,34 @@ private fun HomeSuccessContent(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                item(key = "home_prayer_card") {
+                    HomeNextPrayerSummaryCard(
+                        nextPrayerInfo = prayerUiState?.nextPrayerInfo,
+                        onOpenPrayerTimes = onOpenPrayerTimes,
+                        onOpenQibla = onOpenQibla
+                    )
+                }
+
+                item(key = "home_adhkar_card") {
+                    HomeFeatureShortcutCard(
+                        title = "الأذكار",
+                        subtitle = "صباح ومساء وبعد الصلاة",
+                        icon = Icons.Rounded.Grain,
+                        onClick = onOpenAdhkar,
+                        testTag = "home_adhkar_card"
+                    )
+                }
+
+                item(key = "home_tasbeeh_card") {
+                    HomeFeatureShortcutCard(
+                        title = "التسبيح",
+                        subtitle = "عدّاد التسبيح",
+                        icon = Icons.Rounded.ExposurePlus1,
+                        onClick = onOpenTasbeeh,
+                        testTag = "home_tasbeeh_card"
+                    )
+                }
+
                 // Only show Continue Reading card when a position was actually saved; zero empty space otherwise
                 if (state.preferences.hasSavedPosition) {
                     item(key = "continue_reading_card") {
@@ -382,6 +434,8 @@ private fun HomeSuccessContent(
                         completed = state.preferences.dailyWirdCompletedPages,
                         target = state.preferences.dailyWirdTargetPages,
                         percent = state.wirdPercentage,
+                        loggedDaysCount = state.preferences.wirdHistory.size,
+                        lastLoggedDayCompleted = state.preferences.wirdHistory.firstOrNull()?.completedPages,
                         onIncrement = onIncrementWird
                     )
                 }
@@ -609,6 +663,8 @@ private fun DailyWirdCard(
     completed: Int,
     target: Int,
     percent: Int,
+    loggedDaysCount: Int,
+    lastLoggedDayCompleted: Int?,
     onIncrement: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -655,11 +711,21 @@ private fun DailyWirdCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "$completed / $target صفحات",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "$completed / $target صفحات",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (loggedDaysCount > 0 && lastLoggedDayCompleted != null) {
+                        Text(
+                            text = "أيام مسجلة سابقة: $loggedDaysCount (آخرها $lastLoggedDayCompleted ص)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("wird_history_summary_text")
+                        )
+                    }
+                }
                 IconButton(
                     onClick = onIncrement,
                     modifier = Modifier
@@ -738,3 +804,176 @@ private fun MemorizationSummaryCard(
         }
     }
 }
+
+@Composable
+private fun HomeNextPrayerSummaryCard(
+    nextPrayerInfo: NextPrayerInfo?,
+    onOpenPrayerTimes: () -> Unit,
+    onOpenQibla: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val extended = LocalSihamExtendedColors.current
+    val accentColor = if (extended.isDarkSurface) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
+    val titleText = if (nextPrayerInfo != null) {
+        "${nextPrayerInfo.nextPrayer.arabicName} • ${formatTime12h(nextPrayerInfo.nextPrayerTime)}"
+    } else {
+        "الصلاة القادمة"
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpenPrayerTimes)
+            .testTag("home_prayer_card"),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AccessTime,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("home_next_prayer_title")
+                )
+                Text(
+                    text = "مواقيت الصلاة",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            FilledTonalButton(
+                onClick = onOpenQibla,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("home_qibla_button"),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Explore,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                Text(
+                    text = "القبلة",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeFeatureShortcutCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val extended = LocalSihamExtendedColors.current
+    val accentColor = if (extended.isDarkSurface) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+

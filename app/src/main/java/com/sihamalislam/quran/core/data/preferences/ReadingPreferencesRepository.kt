@@ -2,6 +2,7 @@ package com.sihamalislam.quran.core.data.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -11,6 +12,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sihamalislam.quran.core.domain.model.AppLanguage
+import com.sihamalislam.quran.core.domain.model.DailyWirdHistoryEntry
 import com.sihamalislam.quran.core.domain.model.ReadingDisplayMode
 import com.sihamalislam.quran.core.domain.model.ReadingFontSizePreset
 import com.sihamalislam.quran.core.domain.model.ReadingPosition
@@ -19,12 +21,16 @@ import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
 import com.sihamalislam.quran.core.domain.model.RecentReadingPosition
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 
 private val Context.readingPrefsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "siham_reading_preferences"
 )
 
-class ReadingPreferencesRepository(private val context: Context) {
+class ReadingPreferencesRepository(
+    private val context: Context,
+    private val todayEpochDayProvider: () -> Long = { LocalDate.now().toEpochDay() }
+) {
 
     private object Keys {
         val LAST_SURAH = intPreferencesKey("last_surah")
@@ -39,6 +45,8 @@ class ReadingPreferencesRepository(private val context: Context) {
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val WIRD_TARGET_PAGES = intPreferencesKey("wird_target_pages")
         val WIRD_COMPLETED_PAGES = intPreferencesKey("wird_completed_pages")
+        val LAST_WIRD_EPOCH_DAY = longPreferencesKey("last_wird_epoch_day")
+        val WIRD_HISTORY = stringPreferencesKey("wird_history")
         val MEMORIZED_SURAHS = intPreferencesKey("memorized_surahs_count")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val MEM_REMINDER_ENABLED = booleanPreferencesKey("mem_reminder_enabled")
@@ -51,6 +59,27 @@ class ReadingPreferencesRepository(private val context: Context) {
         val themeName = prefs[Keys.THEME_MODE]
         val displayName = prefs[Keys.DISPLAY_MODE]
         val langName = prefs[Keys.APP_LANGUAGE]
+        val today = todayEpochDayProvider()
+        val storedDay = prefs[Keys.LAST_WIRD_EPOCH_DAY] ?: 0L
+        val rawCompleted = (prefs[Keys.WIRD_COMPLETED_PAGES] ?: 0).coerceAtLeast(0)
+        val rawTarget = (prefs[Keys.WIRD_TARGET_PAGES] ?: 4).coerceAtLeast(1)
+        val existingHistory = decodeWirdHistory(prefs[Keys.WIRD_HISTORY])
+
+        val isNewDay = storedDay > 0L && storedDay != today
+        val effectiveCompleted = if (isNewDay) 0 else rawCompleted
+        val effectiveHistory = if (isNewDay && rawCompleted > 0) {
+            mergeWirdHistory(
+                existing = existingHistory,
+                entry = DailyWirdHistoryEntry(
+                    dateEpochDay = storedDay,
+                    completedPages = rawCompleted,
+                    targetPages = rawTarget
+                )
+            )
+        } else {
+            existingHistory
+        }
+
         ReadingPreferences(
             position = ReadingPosition(
                 surahNumber = (prefs[Keys.LAST_SURAH] ?: 1).coerceIn(1, 114),
@@ -67,8 +96,10 @@ class ReadingPreferencesRepository(private val context: Context) {
             displayMode = ReadingDisplayMode.entries.firstOrNull { it.name == displayName }
                 ?: ReadingDisplayMode.MODERN,
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
-            dailyWirdTargetPages = (prefs[Keys.WIRD_TARGET_PAGES] ?: 4).coerceAtLeast(1),
-            dailyWirdCompletedPages = (prefs[Keys.WIRD_COMPLETED_PAGES] ?: 0).coerceAtLeast(0),
+            dailyWirdTargetPages = rawTarget,
+            dailyWirdCompletedPages = effectiveCompleted,
+            lastWirdEpochDay = if (isNewDay || storedDay == 0L) today else storedDay,
+            wirdHistory = effectiveHistory,
             memorizedSurahsCount = (prefs[Keys.MEMORIZED_SURAHS] ?: 0).coerceIn(0, 114),
             appLanguage = AppLanguage.entries
                 .firstOrNull { it.name == langName }
@@ -180,22 +211,81 @@ class ReadingPreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun incrementDailyWirdPage() {
+    /**
+     * Checks local calendar day ([todayEpochDayProvider]).
+     * If a new day has started since [Keys.LAST_WIRD_EPOCH_DAY], archives the previous day's
+     * progress into [Keys.WIRD_HISTORY] and resets today's completed count to 0.
+     * Reopening on the same local day leaves the counter untouched.
+     */
+    suspend fun syncDailyWirdDateIfNeeded() {
+        val today = todayEpochDayProvider()
         context.readingPrefsDataStore.edit { prefs ->
-            val current = prefs[Keys.WIRD_COMPLETED_PAGES] ?: 0
-            val target = prefs[Keys.WIRD_TARGET_PAGES] ?: 4
+            rolloverDailyWirdIfNeeded(prefs, today)
+        }
+    }
+
+    suspend fun incrementDailyWirdPage() {
+        val today = todayEpochDayProvider()
+        context.readingPrefsDataStore.edit { prefs ->
+            rolloverDailyWirdIfNeeded(prefs, today)
+            val current = (prefs[Keys.WIRD_COMPLETED_PAGES] ?: 0).coerceAtLeast(0)
+            val target = (prefs[Keys.WIRD_TARGET_PAGES] ?: 4).coerceAtLeast(1)
             prefs[Keys.WIRD_COMPLETED_PAGES] = (current + 1).coerceAtMost(target)
+            prefs[Keys.LAST_WIRD_EPOCH_DAY] = today
+        }
+    }
+
+    suspend fun setDailyWirdTargetPages(targetPages: Int) {
+        val today = todayEpochDayProvider()
+        val safeTarget = targetPages.coerceIn(1, 30)
+        context.readingPrefsDataStore.edit { prefs ->
+            rolloverDailyWirdIfNeeded(prefs, today)
+            prefs[Keys.WIRD_TARGET_PAGES] = safeTarget
+            val completed = (prefs[Keys.WIRD_COMPLETED_PAGES] ?: 0).coerceAtMost(safeTarget)
+            prefs[Keys.WIRD_COMPLETED_PAGES] = completed
         }
     }
 
     suspend fun resetDailyWird() {
+        val today = todayEpochDayProvider()
         context.readingPrefsDataStore.edit { prefs ->
             prefs[Keys.WIRD_COMPLETED_PAGES] = 0
+            prefs[Keys.LAST_WIRD_EPOCH_DAY] = today
         }
+    }
+
+    private fun rolloverDailyWirdIfNeeded(prefs: MutablePreferences, todayEpochDay: Long) {
+        val storedDay = prefs[Keys.LAST_WIRD_EPOCH_DAY] ?: 0L
+        if (storedDay == todayEpochDay) return
+
+        val currentCompleted = (prefs[Keys.WIRD_COMPLETED_PAGES] ?: 0).coerceAtLeast(0)
+        val currentTarget = (prefs[Keys.WIRD_TARGET_PAGES] ?: 4).coerceAtLeast(1)
+
+        if (storedDay == 0L) {
+            // First time recording local date: keep today's count if already incremented before upgrade.
+            prefs[Keys.LAST_WIRD_EPOCH_DAY] = todayEpochDay
+            return
+        }
+
+        if (currentCompleted > 0) {
+            val existing = decodeWirdHistory(prefs[Keys.WIRD_HISTORY])
+            val updated = mergeWirdHistory(
+                existing = existing,
+                entry = DailyWirdHistoryEntry(
+                    dateEpochDay = storedDay,
+                    completedPages = currentCompleted,
+                    targetPages = currentTarget
+                )
+            )
+            prefs[Keys.WIRD_HISTORY] = encodeWirdHistory(updated)
+        }
+        prefs[Keys.WIRD_COMPLETED_PAGES] = 0
+        prefs[Keys.LAST_WIRD_EPOCH_DAY] = todayEpochDay
     }
 
     companion object {
         const val MAX_RECENT_POSITIONS = 5
+        const val MAX_WIRD_HISTORY_DAYS = 60
 
         internal fun encodeRecentPositions(list: List<RecentReadingPosition>): String =
             list.take(MAX_RECENT_POSITIONS)
@@ -217,6 +307,38 @@ class ReadingPreferencesRepository(private val context: Context) {
                     )
                 }
                 .take(MAX_RECENT_POSITIONS)
+        }
+
+        internal fun mergeWirdHistory(
+            existing: List<DailyWirdHistoryEntry>,
+            entry: DailyWirdHistoryEntry
+        ): List<DailyWirdHistoryEntry> {
+            return (listOf(entry) + existing.filter { it.dateEpochDay != entry.dateEpochDay })
+                .sortedByDescending { it.dateEpochDay }
+                .take(MAX_WIRD_HISTORY_DAYS)
+        }
+
+        internal fun encodeWirdHistory(entries: List<DailyWirdHistoryEntry>): String =
+            entries.take(MAX_WIRD_HISTORY_DAYS)
+                .joinToString(separator = "|") { "${it.dateEpochDay}:${it.completedPages}:${it.targetPages}" }
+
+        internal fun decodeWirdHistory(raw: String?): List<DailyWirdHistoryEntry> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return raw.split("|")
+                .mapNotNull { token ->
+                    val parts = token.split(":")
+                    if (parts.size != 3) return@mapNotNull null
+                    val epochDay = parts[0].toLongOrNull() ?: return@mapNotNull null
+                    val completed = parts[1].toIntOrNull()?.coerceAtLeast(0) ?: return@mapNotNull null
+                    val target = parts[2].toIntOrNull()?.coerceAtLeast(1) ?: return@mapNotNull null
+                    DailyWirdHistoryEntry(
+                        dateEpochDay = epochDay,
+                        completedPages = completed,
+                        targetPages = target
+                    )
+                }
+                .sortedByDescending { it.dateEpochDay }
+                .take(MAX_WIRD_HISTORY_DAYS)
         }
     }
 }

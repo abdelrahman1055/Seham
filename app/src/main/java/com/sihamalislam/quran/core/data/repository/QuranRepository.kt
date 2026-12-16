@@ -1,5 +1,6 @@
 package com.sihamalislam.quran.core.data.repository
 
+import com.sihamalislam.quran.core.data.integrity.ChecksumOutcome
 import com.sihamalislam.quran.core.data.integrity.QuranIntegrityVerifier
 import com.sihamalislam.quran.core.data.integrity.VerificationOutcome
 import com.sihamalislam.quran.core.data.search.ArabicTextNormalizer
@@ -32,6 +33,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+enum class VerificationPath {
+    NONE,
+    IN_MEMORY_HIT,
+    FAST_CACHE,
+    FULL_REBUILD,
+    FAILED
+}
+
 class QuranRepository(
     private val quranDao: QuranDao,
     private val verifier: QuranIntegrityVerifier,
@@ -41,44 +50,84 @@ class QuranRepository(
     private val _integrityState = MutableStateFlow<QuranIntegrityState>(QuranIntegrityState.Loading)
     val integrityState: StateFlow<QuranIntegrityState> = _integrityState.asStateFlow()
 
-    suspend fun initializeAndVerify(): QuranIntegrityState = initMutex.withLock {
-        withContext(ioDispatcher) {
-            _integrityState.value = QuranIntegrityState.Loading
+    private val _lastVerificationPath = MutableStateFlow(VerificationPath.NONE)
+    val lastVerificationPath: StateFlow<VerificationPath> = _lastVerificationPath.asStateFlow()
 
-            // Always verify bundled asset checksums and counts before trusting local data.
-            when (val outcome = verifier.verifyAndParse()) {
-                is VerificationOutcome.Failure -> {
-                    quranDao.purgeCorruptedQuranDataset()
-                    val failed = QuranIntegrityState.Failed(outcome.failure)
-                    _integrityState.value = failed
-                    failed
+    suspend fun initializeAndVerify(forceFullReverify: Boolean = false): QuranIntegrityState {
+        val currentState = _integrityState.value
+        if (!forceFullReverify && currentState is QuranIntegrityState.Verified) {
+            _lastVerificationPath.value = VerificationPath.IN_MEMORY_HIT
+            return currentState
+        }
+
+        return initMutex.withLock {
+            withContext(ioDispatcher) {
+                val lockedCurrent = _integrityState.value
+                if (!forceFullReverify && lockedCurrent is QuranIntegrityState.Verified) {
+                    _lastVerificationPath.value = VerificationPath.IN_MEMORY_HIT
+                    return@withContext lockedCurrent
                 }
-                is VerificationOutcome.Success -> {
-                    val existingMeta = quranDao.getIntegrityMeta()
-                    val existingSurahs = quranDao.getSurahCount()
-                    val existingAyahs = quranDao.getAyahCount()
-                    val indexedAyahs = quranDao.getIndexedAyahCount()
 
-                    val dbValid = existingMeta != null &&
-                        existingSurahs == QuranIntegrityVerifier.EXPECTED_SURAH_COUNT &&
-                        existingAyahs == QuranIntegrityVerifier.EXPECTED_AYAH_COUNT &&
-                        indexedAyahs == QuranIntegrityVerifier.EXPECTED_AYAH_COUNT &&
-                        existingMeta.databaseVersion == outcome.meta.databaseVersion &&
-                        existingMeta.sha256Uthmani == outcome.meta.sha256Uthmani &&
-                        existingMeta.sha256Metadata == outcome.meta.sha256Metadata
+                _integrityState.value = QuranIntegrityState.Loading
 
-                    if (!dbValid) {
+                val existingMeta = quranDao.getIntegrityMeta()
+                val existingSurahs = quranDao.getSurahCount()
+                val existingAyahs = quranDao.getAyahCount()
+                val indexedAyahs = quranDao.getIndexedAyahCount()
+
+                val dbStructureValid = !forceFullReverify &&
+                    existingMeta != null &&
+                    existingSurahs == QuranIntegrityVerifier.EXPECTED_SURAH_COUNT &&
+                    existingAyahs == QuranIntegrityVerifier.EXPECTED_AYAH_COUNT &&
+                    indexedAyahs == QuranIntegrityVerifier.EXPECTED_AYAH_COUNT &&
+                    existingMeta.surahCount == QuranIntegrityVerifier.EXPECTED_SURAH_COUNT &&
+                    existingMeta.ayahCount == QuranIntegrityVerifier.EXPECTED_AYAH_COUNT
+
+                if (dbStructureValid && existingMeta != null) {
+                    when (val checksum = verifier.verifyChecksumsOnly()) {
+                        is ChecksumOutcome.Failure -> {
+                            quranDao.purgeCorruptedQuranDataset()
+                            _lastVerificationPath.value = VerificationPath.FAILED
+                            val failed = QuranIntegrityState.Failed(checksum.failure)
+                            _integrityState.value = failed
+                            return@withContext failed
+                        }
+                        is ChecksumOutcome.Match -> {
+                            val hashesAndVersionMatch =
+                                existingMeta.databaseVersion == checksum.manifest.databaseVersion &&
+                                    existingMeta.sha256Uthmani.equals(checksum.sha256Uthmani, ignoreCase = true) &&
+                                    existingMeta.sha256Metadata.equals(checksum.sha256Metadata, ignoreCase = true)
+                            if (hashesAndVersionMatch) {
+                                _lastVerificationPath.value = VerificationPath.FAST_CACHE
+                                val verified = QuranIntegrityState.Verified(existingMeta.toDomain())
+                                _integrityState.value = verified
+                                return@withContext verified
+                            }
+                        }
+                    }
+                }
+
+                // Full verification + parse when DB is empty, outdated, or force-reverified.
+                when (val outcome = verifier.verifyAndParse()) {
+                    is VerificationOutcome.Failure -> {
+                        quranDao.purgeCorruptedQuranDataset()
+                        _lastVerificationPath.value = VerificationPath.FAILED
+                        val failed = QuranIntegrityState.Failed(outcome.failure)
+                        _integrityState.value = failed
+                        failed
+                    }
+                    is VerificationOutcome.Success -> {
                         quranDao.replaceVerifiedQuranDataset(
                             surahs = outcome.surahs,
                             ayahs = outcome.ayahs,
                             meta = outcome.meta
                         )
+                        val finalMeta = quranDao.getIntegrityMeta() ?: outcome.meta
+                        _lastVerificationPath.value = VerificationPath.FULL_REBUILD
+                        val verified = QuranIntegrityState.Verified(finalMeta.toDomain())
+                        _integrityState.value = verified
+                        verified
                     }
-
-                    val finalMeta = quranDao.getIntegrityMeta() ?: outcome.meta
-                    val verified = QuranIntegrityState.Verified(finalMeta.toDomain())
-                    _integrityState.value = verified
-                    verified
                 }
             }
         }

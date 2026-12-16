@@ -134,7 +134,7 @@ class SearchViewModel(
 
     fun retryIntegrityCheck() {
         viewModelScope.launch {
-            quranRepository.initializeAndVerify()
+            quranRepository.initializeAndVerify(forceFullReverify = true)
         }
     }
 

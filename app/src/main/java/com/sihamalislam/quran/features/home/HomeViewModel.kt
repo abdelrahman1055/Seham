@@ -108,13 +108,22 @@ class HomeViewModel(
     )
 
     init {
-        verifyQuranDataset()
+        viewModelScope.launch {
+            preferencesRepository.syncDailyWirdDateIfNeeded()
+        }
+        if (quranRepository.integrityState.value !is QuranIntegrityState.Verified) {
+            verifyQuranDataset(forceFullReverify = false)
+        }
     }
 
-    fun verifyQuranDataset() {
+    fun verifyQuranDataset(forceFullReverify: Boolean = false) {
         viewModelScope.launch {
-            quranRepository.initializeAndVerify()
+            quranRepository.initializeAndVerify(forceFullReverify = forceFullReverify)
         }
+    }
+
+    fun retryIntegrityCheck() {
+        verifyQuranDataset(forceFullReverify = true)
     }
 
     fun selectTab(tab: HomeIndexTab) {
@@ -128,6 +137,12 @@ class HomeViewModel(
     fun incrementDailyWirdPage() {
         viewModelScope.launch {
             preferencesRepository.incrementDailyWirdPage()
+        }
+    }
+
+    fun setDailyWirdTargetPages(targetPages: Int) {
+        viewModelScope.launch {
+            preferencesRepository.setDailyWirdTargetPages(targetPages)
         }
     }
 

@@ -69,4 +69,20 @@ class AppContainer(context: Context) {
             memorizationDao = database.memorizationDao()
         )
     }
+
+    val prayerPreferencesRepository: com.sihamalislam.quran.features.prayer.data.PrayerPreferencesRepository by lazy {
+        com.sihamalislam.quran.features.prayer.data.PrayerPreferencesRepository(appContext)
+    }
+
+    val qiblaSensorManager: com.sihamalislam.quran.features.qibla.sensor.QiblaCompassSensorManager by lazy {
+        com.sihamalislam.quran.features.qibla.sensor.QiblaCompassSensorManager(appContext)
+    }
+
+    val adhkarRepository: com.sihamalislam.quran.features.adhkar.data.AdhkarRepository by lazy {
+        com.sihamalislam.quran.features.adhkar.data.AdhkarRepository(appContext)
+    }
+
+    val tasbeehPreferencesRepository: com.sihamalislam.quran.features.tasbeeh.data.TasbeehPreferencesRepository by lazy {
+        com.sihamalislam.quran.features.tasbeeh.data.TasbeehPreferencesRepository(appContext)
+    }
 }

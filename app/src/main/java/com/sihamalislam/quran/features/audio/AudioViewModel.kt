@@ -181,6 +181,12 @@ class AudioViewModel(
         }
     }
 
+    fun cancelDownload(reciterId: String, surahNumber: Int) {
+        viewModelScope.launch {
+            downloadManager.cancelDownload(reciterId, surahNumber)
+        }
+    }
+
     fun deleteDownload(reciterId: String, surahNumber: Int) {
         viewModelScope.launch {
             downloadManager.deleteSurahDownload(reciterId, surahNumber)
@@ -193,7 +199,7 @@ class AudioViewModel(
 
     fun retryIntegrityCheck() {
         viewModelScope.launch {
-            quranRepository.initializeAndVerify()
+            quranRepository.initializeAndVerify(forceFullReverify = true)
         }
     }
 

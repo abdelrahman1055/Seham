@@ -10,8 +10,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
+import java.io.InputStream
 import java.security.MessageDigest
 import java.time.Instant
+import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
 @Serializable
@@ -46,9 +48,21 @@ sealed interface VerificationOutcome {
     ) : VerificationOutcome
 }
 
-private data class StartRef(val index: Int, val surah: Int, val ayah: Int)
-private data class SajdahRef(val surah: Int, val ayah: Int, val type: String)
-private data class SurahMetaRef(
+sealed interface ChecksumOutcome {
+    data class Match(
+        val manifest: QuranManifest,
+        val sha256Uthmani: String,
+        val sha256Metadata: String
+    ) : ChecksumOutcome
+
+    data class Failure(
+        val failure: QuranIntegrityFailure
+    ) : ChecksumOutcome
+}
+
+internal data class StartRef(val index: Int, val surah: Int, val ayah: Int)
+internal data class SajdahRef(val surah: Int, val ayah: Int, val type: String)
+internal data class SurahMetaRef(
     val index: Int,
     val ayas: Int,
     val nameArabic: String,
@@ -63,35 +77,149 @@ class QuranIntegrityVerifier(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun verifyAndParse(): VerificationOutcome {
+    fun verifyChecksumsOnly(): ChecksumOutcome {
+        val manifestResult = readAndValidateManifest()
+        val manifest = when (manifestResult) {
+            is ManifestReadResult.Invalid -> return ChecksumOutcome.Failure(manifestResult.failure)
+            is ManifestReadResult.Valid -> manifestResult.manifest
+        }
+
+        val manifestUthmaniEntry = manifest.files[UTHMANI_FILE]
+            ?: return ChecksumOutcome.Failure(
+                failFailure(
+                    code = "MANIFEST_ENTRY_MISSING",
+                    message = "بيان التحقق يفتقد توقيع ملف النص العثماني.",
+                    detail = "Missing entry for $UTHMANI_FILE"
+                )
+            )
+        val manifestMetaEntry = manifest.files[METADATA_FILE]
+            ?: return ChecksumOutcome.Failure(
+                failFailure(
+                    code = "MANIFEST_ENTRY_MISSING",
+                    message = "بيان التحقق يفتقد توقيع ملف الفهرس.",
+                    detail = "Missing entry for $METADATA_FILE"
+                )
+            )
+
+        val (actualUthmaniSha, actualUthmaniBytes) = runCatching {
+            assetSource.openAssetStream(UTHMANI_FILE).use { sha256AndByteCount(it) }
+        }.getOrElse { err ->
+            return ChecksumOutcome.Failure(
+                failFailure(
+                    code = "UTHMANI_FILE_MISSING",
+                    message = "ملف النص العثماني الأصلي مفقود.",
+                    detail = err.message ?: "Missing $UTHMANI_FILE"
+                )
+            )
+        }
+
+        if (!actualUthmaniSha.equals(manifestUthmaniEntry.sha256, ignoreCase = true) ||
+            !actualUthmaniSha.equals(pinnedUthmaniSha256, ignoreCase = true) ||
+            (manifestUthmaniEntry.byteSize > 0 && actualUthmaniBytes != manifestUthmaniEntry.byteSize)
+        ) {
+            return ChecksumOutcome.Failure(
+                failFailure(
+                    code = "CHECKSUM_MISMATCH_UTHMANI",
+                    message = "فشل التحقق من بصمة SHA-256 للنص العثماني. تم إيقاف العرض حفاظًا على سلامة النص.",
+                    detail = "actual=$actualUthmaniSha size=$actualUthmaniBytes manifest=${manifestUthmaniEntry.sha256} pinned=$pinnedUthmaniSha256"
+                )
+            )
+        }
+
+        val (actualMetadataSha, actualMetaBytes) = runCatching {
+            assetSource.openAssetStream(METADATA_FILE).use { sha256AndByteCount(it) }
+        }.getOrElse { err ->
+            return ChecksumOutcome.Failure(
+                failFailure(
+                    code = "METADATA_FILE_MISSING",
+                    message = "ملف فهرس السور والأجزاء والصفحات مفقود.",
+                    detail = err.message ?: "Missing $METADATA_FILE"
+                )
+            )
+        }
+
+        if (!actualMetadataSha.equals(manifestMetaEntry.sha256, ignoreCase = true) ||
+            !actualMetadataSha.equals(pinnedMetadataSha256, ignoreCase = true) ||
+            (manifestMetaEntry.byteSize > 0 && actualMetaBytes != manifestMetaEntry.byteSize)
+        ) {
+            return ChecksumOutcome.Failure(
+                failFailure(
+                    code = "CHECKSUM_MISMATCH_METADATA",
+                    message = "فشل التحقق من بصمة SHA-256 لفهرس السور والأجزاء والصفحات.",
+                    detail = "actual=$actualMetadataSha size=$actualMetaBytes manifest=${manifestMetaEntry.sha256} pinned=$pinnedMetadataSha256"
+                )
+            )
+        }
+
+        return ChecksumOutcome.Match(
+            manifest = manifest,
+            sha256Uthmani = actualUthmaniSha,
+            sha256Metadata = actualMetadataSha
+        )
+    }
+
+    private sealed interface ManifestReadResult {
+        data class Valid(val manifest: QuranManifest) : ManifestReadResult
+        data class Invalid(val failure: QuranIntegrityFailure) : ManifestReadResult
+    }
+
+    private fun readAndValidateManifest(): ManifestReadResult {
         val manifestBytes = runCatching { assetSource.readAssetBytes(MANIFEST_FILE) }
             .getOrElse { err ->
-                return fail(
-                    code = "MANIFEST_MISSING",
-                    message = "تعذّر العثور على ملف بيان سلامة المصحف.",
-                    detail = err.message ?: "Missing $MANIFEST_FILE"
+                return ManifestReadResult.Invalid(
+                    failFailure(
+                        code = "MANIFEST_MISSING",
+                        message = "تعذّر العثور على ملف بيان سلامة المصحف.",
+                        detail = err.message ?: "Missing $MANIFEST_FILE"
+                    )
                 )
             }
 
         val manifest = runCatching {
             json.decodeFromString<QuranManifest>(manifestBytes.toString(Charsets.UTF_8))
         }.getOrElse { err ->
-            return fail(
-                code = "MANIFEST_INVALID",
-                message = "ملف بيان سلامة المصحف غير صالح.",
-                detail = err.message ?: "Malformed $MANIFEST_FILE"
+            return ManifestReadResult.Invalid(
+                failFailure(
+                    code = "MANIFEST_INVALID",
+                    message = "ملف بيان سلامة المصحف غير صالح.",
+                    detail = err.message ?: "Malformed $MANIFEST_FILE"
+                )
             )
         }
 
         if (manifest.expectedSurahCount != EXPECTED_SURAH_COUNT ||
             manifest.expectedAyahCount != EXPECTED_AYAH_COUNT
         ) {
-            return fail(
-                code = "MANIFEST_COUNT_MISMATCH",
-                message = "بيان أعداد السور أو الآيات لا يطابق مصحف المدينة (١١٤ سورة / ٦٢٣٦ آية).",
-                detail = "Manifest counts: ${manifest.expectedSurahCount}/${manifest.expectedAyahCount}"
+            return ManifestReadResult.Invalid(
+                failFailure(
+                    code = "MANIFEST_COUNT_MISMATCH",
+                    message = "بيان أعداد السور أو الآيات لا يطابق مصحف المدينة (١١٤ سورة / ٦٢٣٦ آية).",
+                    detail = "Manifest counts: ${manifest.expectedSurahCount}/${manifest.expectedAyahCount}"
+                )
             )
         }
+
+        return ManifestReadResult.Valid(manifest)
+    }
+
+    fun verifyAndParse(): VerificationOutcome {
+        val manifest = when (val manifestResult = readAndValidateManifest()) {
+            is ManifestReadResult.Invalid -> return VerificationOutcome.Failure(manifestResult.failure)
+            is ManifestReadResult.Valid -> manifestResult.manifest
+        }
+
+        val manifestUthmaniEntry = manifest.files[UTHMANI_FILE]
+            ?: return fail(
+                code = "MANIFEST_ENTRY_MISSING",
+                message = "بيان التحقق يفتقد توقيع ملف النص العثماني.",
+                detail = "Missing entry for $UTHMANI_FILE"
+            )
+        val manifestMetaEntry = manifest.files[METADATA_FILE]
+            ?: return fail(
+                code = "MANIFEST_ENTRY_MISSING",
+                message = "بيان التحقق يفتقد توقيع ملف الفهرس.",
+                detail = "Missing entry for $METADATA_FILE"
+            )
 
         val uthmaniBytes = runCatching { assetSource.readAssetBytes(UTHMANI_FILE) }
             .getOrElse { err ->
@@ -114,21 +242,9 @@ class QuranIntegrityVerifier(
         val actualUthmaniSha = sha256Hex(uthmaniBytes)
         val actualMetadataSha = sha256Hex(metadataBytes)
 
-        val manifestUthmaniEntry = manifest.files[UTHMANI_FILE]
-            ?: return fail(
-                code = "MANIFEST_ENTRY_MISSING",
-                message = "بيان التحقق يفتقد توقيع ملف النص العثماني.",
-                detail = "Missing entry for $UTHMANI_FILE"
-            )
-        val manifestMetaEntry = manifest.files[METADATA_FILE]
-            ?: return fail(
-                code = "MANIFEST_ENTRY_MISSING",
-                message = "بيان التحقق يفتقد توقيع ملف الفهرس.",
-                detail = "Missing entry for $METADATA_FILE"
-            )
-
         if (!actualUthmaniSha.equals(manifestUthmaniEntry.sha256, ignoreCase = true) ||
-            !actualUthmaniSha.equals(pinnedUthmaniSha256, ignoreCase = true)
+            !actualUthmaniSha.equals(pinnedUthmaniSha256, ignoreCase = true) ||
+            (manifestUthmaniEntry.byteSize > 0 && uthmaniBytes.size.toLong() != manifestUthmaniEntry.byteSize)
         ) {
             return fail(
                 code = "CHECKSUM_MISMATCH_UTHMANI",
@@ -138,7 +254,8 @@ class QuranIntegrityVerifier(
         }
 
         if (!actualMetadataSha.equals(manifestMetaEntry.sha256, ignoreCase = true) ||
-            !actualMetadataSha.equals(pinnedMetadataSha256, ignoreCase = true)
+            !actualMetadataSha.equals(pinnedMetadataSha256, ignoreCase = true) ||
+            (manifestMetaEntry.byteSize > 0 && metadataBytes.size.toLong() != manifestMetaEntry.byteSize)
         ) {
             return fail(
                 code = "CHECKSUM_MISMATCH_METADATA",
@@ -316,17 +433,19 @@ class QuranIntegrityVerifier(
         )
     }
 
-    private fun fail(code: String, message: String, detail: String): VerificationOutcome.Failure {
-        return VerificationOutcome.Failure(
-            QuranIntegrityFailure(
-                code = code,
-                messageArabic = message,
-                technicalDetail = detail
-            )
+    private fun failFailure(code: String, message: String, detail: String): QuranIntegrityFailure {
+        return QuranIntegrityFailure(
+            code = code,
+            messageArabic = message,
+            technicalDetail = detail
         )
     }
 
-    private data class ParsedMetadata(
+    private fun fail(code: String, message: String, detail: String): VerificationOutcome.Failure {
+        return VerificationOutcome.Failure(failFailure(code, message, detail))
+    }
+
+    internal data class ParsedMetadata(
         val suras: List<SurahMetaRef>,
         val juzs: List<StartRef>,
         val hizbQuarters: List<StartRef>,
@@ -334,11 +453,26 @@ class QuranIntegrityVerifier(
         val sajdas: List<SajdahRef>
     )
 
-    private fun parseMetadataXml(xmlBytes: ByteArray): ParsedMetadata {
-        val factory = DocumentBuilderFactory.newInstance()
+    internal fun parseMetadataXml(xmlBytes: ByteArray): ParsedMetadata {
+        val rawText = xmlBytes.toString(Charsets.UTF_8)
+        if (rawText.contains("<!DOCTYPE", ignoreCase = true) ||
+            rawText.contains("<!ENTITY", ignoreCase = true)
+        ) {
+            throw SecurityException("XML DOCTYPE and ENTITY declarations are prohibited")
+        }
+
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = false
+            runCatching { isExpandEntityReferences = false }
+            runCatching { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
+        }
         val builder = factory.newDocumentBuilder()
         val doc = builder.parse(ByteArrayInputStream(xmlBytes))
-        val root = doc.documentElement
+        val root = doc.documentElement ?: error("Missing XML root element")
 
         fun childElements(parentName: String, tagName: String): List<Element> {
             val container = root.getElementsByTagName(parentName).item(0) as? Element
@@ -448,6 +582,20 @@ class QuranIntegrityVerifier(
         fun sha256Hex(bytes: ByteArray): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
             return digest.joinToString(separator = "") { "%02x".format(it) }
+        }
+
+        fun sha256AndByteCount(inputStream: InputStream): Pair<String, Long> {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(16 * 1024)
+            var totalBytes = 0L
+            while (true) {
+                val read = inputStream.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+                totalBytes += read
+            }
+            val hex = digest.digest().joinToString(separator = "") { "%02x".format(it) }
+            return hex to totalBytes
         }
 
         fun extractPauseMarks(text: String): String {

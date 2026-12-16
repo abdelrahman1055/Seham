@@ -10,6 +10,8 @@ import com.sihamalislam.quran.core.domain.model.DownloadStatus
 import com.sihamalislam.quran.core.domain.model.ReadingFontSizePreset
 import com.sihamalislam.quran.core.domain.model.RepeatModeOption
 import com.sihamalislam.quran.features.audio.data.AudioPreferencesRepository
+import com.sihamalislam.quran.features.audio.data.AudioSourceManager
+import com.sihamalislam.quran.features.audio.data.InvalidAudioContentException
 import com.sihamalislam.quran.features.audio.data.QuranAudioDownloadManager
 import com.sihamalislam.quran.features.audio.data.RecitersCatalog
 import com.sihamalislam.quran.features.audio.player.QuranAudioCache
@@ -153,5 +155,98 @@ class QuranAudioTest {
         manager.deleteSurahDownload("Alafasy_128kbps", 1)
         assertNull(manager.getLocalAyahFileIfExists("Alafasy_128kbps", 1, 1))
         assertNull(dao.getAudioDownload("Alafasy_128kbps", 1))
+    }
+
+    @Test
+    fun `audio source manager validates candidate urls content type and audio headers`() {
+        val candidates = AudioSourceManager.getCandidateAyahUrls("Alafasy_128kbps", 2, 255)
+        assertTrue(candidates.size >= 2)
+        assertEquals("https://everyayah.com/data/Alafasy_128kbps/002255.mp3", candidates[0])
+        assertEquals("https://www.everyayah.com/data/Alafasy_128kbps/002255.mp3", candidates[1])
+
+        assertTrue(AudioSourceManager.isAudioContentType("audio/mpeg"))
+        assertTrue(AudioSourceManager.isAudioContentType("audio/mp3"))
+        assertFalse(AudioSourceManager.isAudioContentType("text/html; charset=utf-8"))
+        assertFalse(AudioSourceManager.isAudioContentType("application/json"))
+
+        // Valid ID3 header: 'I', 'D', '3'
+        val id3Header = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 0x03)
+        assertTrue(AudioSourceManager.isAudioMagicHeader(id3Header))
+
+        // Valid MPEG sync: 0xFF 0xFB
+        val mpegHeader = byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x64)
+        assertTrue(AudioSourceManager.isAudioMagicHeader(mpegHeader))
+
+        // Invalid / HTML header: 'H', 'T', 'M', 'L'
+        val htmlHeader = byteArrayOf('<'.code.toByte(), '!'.code.toByte(), 'D'.code.toByte(), 'O'.code.toByte())
+        assertFalse(AudioSourceManager.isAudioMagicHeader(htmlHeader))
+    }
+
+    @Test
+    fun `audio source manager validates file size and rejects corrupted audio`() {
+        val testFile = File(context.cacheDir, "test_audio.mp3")
+
+        // Too small (< 3072 bytes)
+        testFile.writeBytes(byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 0))
+        val tooSmall = runCatching { AudioSourceManager.validateDownloadedAyahFile(testFile) }
+        assertTrue(tooSmall.isFailure)
+        assertTrue(tooSmall.exceptionOrNull() is InvalidAudioContentException)
+        assertFalse(testFile.exists())
+
+        // Large enough but HTML content
+        val htmlBytes = ByteArray(4096) { 'A'.code.toByte() }
+        htmlBytes[0] = '<'.code.toByte()
+        htmlBytes[1] = 'h'.code.toByte()
+        htmlBytes[2] = 't'.code.toByte()
+        htmlBytes[3] = 'm'.code.toByte()
+        testFile.writeBytes(htmlBytes)
+        val htmlResult = runCatching { AudioSourceManager.validateDownloadedAyahFile(testFile) }
+        assertTrue(htmlResult.isFailure)
+        assertFalse(testFile.exists())
+
+        // Valid ID3 audio file > 3KB
+        val validBytes = ByteArray(4096)
+        validBytes[0] = 'I'.code.toByte()
+        validBytes[1] = 'D'.code.toByte()
+        validBytes[2] = '3'.code.toByte()
+        validBytes[3] = 0x03
+        testFile.writeBytes(validBytes)
+        val validResult = runCatching { AudioSourceManager.validateDownloadedAyahFile(testFile) }
+        assertTrue(validResult.isSuccess)
+        assertTrue(testFile.exists())
+        testFile.delete()
+    }
+
+    @Test
+    fun `cancel download removes downloading status and cleans up temporary files`() = runTest {
+        val dao = database.quranDao()
+        val manager = QuranAudioDownloadManager(
+            context = context,
+            quranDao = dao,
+            ioDispatcher = Dispatchers.Unconfined
+        )
+
+        dao.upsertAudioDownload(
+            AudioDownloadEntity(
+                reciterId = "Alafasy_128kbps",
+                surahNumber = 2,
+                surahNameArabic = "البقرة",
+                totalAyahs = 286,
+                downloadedAyahs = 10,
+                totalBytes = 500000L,
+                status = DownloadStatus.DOWNLOADING.name,
+                updatedAtMillis = System.currentTimeMillis()
+            )
+        )
+
+        val surahDir = File(File(File(context.filesDir, "audio"), "Alafasy_128kbps"), "002")
+        surahDir.mkdirs()
+        val tmpFile = File(surahDir, "002011.mp3.tmp")
+        tmpFile.writeBytes(byteArrayOf(1, 2, 3))
+        assertTrue(tmpFile.exists())
+
+        manager.cancelDownload("Alafasy_128kbps", 2)
+        assertNull(dao.getAudioDownload("Alafasy_128kbps", 2))
+        assertFalse(tmpFile.exists())
     }
 }

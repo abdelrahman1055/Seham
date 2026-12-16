@@ -3,11 +3,19 @@ package com.sihamalislam.quran.features.audio.data
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.sihamalislam.quran.core.database.dao.QuranDao
 import com.sihamalislam.quran.core.database.entity.AudioDownloadEntity
 import com.sihamalislam.quran.core.domain.model.DownloadStatus
 import com.sihamalislam.quran.core.domain.model.Surah
 import com.sihamalislam.quran.core.domain.model.SurahAudioDownload
+import com.sihamalislam.quran.features.audio.service.SurahDownloadWorker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -55,7 +63,7 @@ class QuranAudioDownloadManager(
     }
 
     /**
-     * Probes real Content-Length headers from everyayah.com before downloading,
+     * Probes real Content-Length headers with mirror fallbacks before downloading,
      * so the user sees the download size and confirms explicitly.
      */
     suspend fun estimateSurahSize(reciterId: String, surah: Surah): Result<SurahSizeEstimate> =
@@ -65,7 +73,6 @@ class QuranAudioDownloadManager(
             }
             runCatching {
                 val totalAyahs = surah.ayahCount
-                // Probe all ayahs for short surahs (<= 20), or representative sample across surah for longer ones
                 val sampleIndices = if (totalAyahs <= 20) {
                     (1..totalAyahs).toList()
                 } else {
@@ -76,21 +83,30 @@ class QuranAudioDownloadManager(
                 var measuredBytes = 0L
                 var measuredCount = 0
                 for (ayahNum in sampleIndices) {
-                    val url = RecitersCatalog.buildAyahUrl(reciterId, surah.number, ayahNum)
-                    val request = Request.Builder().url(url).head().build()
-                    okHttpClient.newCall(request).execute().use { response ->
-                        if (response.isSuccessful) {
-                            val len = response.header("Content-Length")?.toLongOrNull() ?: 0L
-                            if (len > 0L) {
-                                measuredBytes += len
-                                measuredCount++
+                    val candidateUrls = AudioSourceManager.getCandidateAyahUrls(reciterId, surah.number, ayahNum)
+                    var ayahMeasured = false
+
+                    for (url in candidateUrls) {
+                        if (ayahMeasured) break
+                        try {
+                            val request = Request.Builder().url(url).head().build()
+                            okHttpClient.newCall(request).execute().use { response ->
+                                if (response.isSuccessful && AudioSourceManager.isAudioContentType(response.header("Content-Type"))) {
+                                    val len = response.header("Content-Length")?.toLongOrNull() ?: 0L
+                                    if (len >= AudioSourceManager.MIN_AYAH_AUDIO_BYTES) {
+                                        measuredBytes += len
+                                        measuredCount++
+                                        ayahMeasured = true
+                                    }
+                                }
                             }
+                        } catch (_: Exception) {
+                            // Try next mirror
                         }
                     }
                 }
 
                 if (measuredCount == 0) {
-                    // Fallback conservative estimate (~65 KB/ayah at 128kbps) if server omitted Content-Length
                     SurahSizeEstimate(totalBytes = totalAyahs * 65_000L, isExact = false)
                 } else if (measuredCount == totalAyahs) {
                     SurahSizeEstimate(totalBytes = measuredBytes, isExact = true)
@@ -104,30 +120,41 @@ class QuranAudioDownloadManager(
             }
         }
 
-    suspend fun downloadSurah(reciterId: String, surah: Surah): Result<Unit> =
-        withContext(ioDispatcher) {
-            if (!isNetworkAvailable()) {
-                quranDao.upsertAudioDownload(
-                    AudioDownloadEntity(
-                        reciterId = reciterId,
-                        surahNumber = surah.number,
-                        surahNameArabic = surah.nameArabic,
-                        totalAyahs = surah.ayahCount,
-                        downloadedAyahs = 0,
-                        totalBytes = 0L,
-                        status = DownloadStatus.FAILED.name,
-                        updatedAtMillis = System.currentTimeMillis()
-                    )
-                )
-                return@withContext Result.failure(IOException("لا يوجد اتصال بالإنترنت لتنزيل السورة."))
-            }
+    /**
+     * Enqueues a persistent background download task with WorkManager.
+     */
+    fun enqueueSurahDownload(reciterId: String, surah: Surah) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
 
-            val dir = surahDir(reciterId, surah.number)
-            if (!dir.exists()) dir.mkdirs()
+        val workData = workDataOf(
+            SurahDownloadWorker.KEY_RECITER_ID to reciterId,
+            SurahDownloadWorker.KEY_SURAH_NUMBER to surah.number,
+            SurahDownloadWorker.KEY_SURAH_NAME to surah.nameArabic,
+            SurahDownloadWorker.KEY_AYAH_COUNT to surah.ayahCount
+        )
 
-            var completedAyahs = 0
-            var totalBytes = 0L
+        val request = OneTimeWorkRequestBuilder<SurahDownloadWorker>()
+            .setConstraints(constraints)
+            .setInputData(workData)
+            .addTag(SurahDownloadWorker.workTag(reciterId, surah.number))
+            .build()
 
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            SurahDownloadWorker.workTag(reciterId, surah.number),
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+    }
+
+    /**
+     * Default download entry point:
+     * Enqueues via WorkManager so it survives app backgrounding,
+     * while immediately recording DOWNLOADING state in the DB.
+     */
+    suspend fun downloadSurah(reciterId: String, surah: Surah): Result<Unit> = withContext(ioDispatcher) {
+        if (!isNetworkAvailable()) {
             quranDao.upsertAudioDownload(
                 AudioDownloadEntity(
                     reciterId = reciterId,
@@ -136,57 +163,149 @@ class QuranAudioDownloadManager(
                     totalAyahs = surah.ayahCount,
                     downloadedAyahs = 0,
                     totalBytes = 0L,
-                    status = DownloadStatus.DOWNLOADING.name,
+                    status = DownloadStatus.FAILED.name,
                     updatedAtMillis = System.currentTimeMillis()
                 )
             )
+            return@withContext Result.failure(IOException("لا يوجد اتصال بالإنترنت لتنزيل السورة."))
+        }
 
-            return@withContext runCatching {
-                for (ayahNum in 1..surah.ayahCount) {
-                    val destFile = ayahFile(reciterId, surah.number, ayahNum)
-                    if (destFile.exists() && destFile.length() > 0L) {
+        // Initialize state as DOWNLOADING
+        quranDao.upsertAudioDownload(
+            AudioDownloadEntity(
+                reciterId = reciterId,
+                surahNumber = surah.number,
+                surahNameArabic = surah.nameArabic,
+                totalAyahs = surah.ayahCount,
+                downloadedAyahs = 0,
+                totalBytes = 0L,
+                status = DownloadStatus.DOWNLOADING.name,
+                updatedAtMillis = System.currentTimeMillis()
+            )
+        )
+
+        runCatching {
+            enqueueSurahDownload(reciterId, surah)
+        }.recoverCatching {
+            // Fallback to direct download if WorkManager unavailable in environment
+            downloadSurahDirect(reciterId, surah).getOrThrow()
+        }
+    }
+
+    /**
+     * Direct execution of surah download with mirror failover, byte validation,
+     * and cancellation checks. Used by SurahDownloadWorker and unit tests.
+     */
+    suspend fun downloadSurahDirect(
+        reciterId: String,
+        surah: Surah,
+        checkCancellation: () -> Boolean = { false },
+        onProgress: (suspend (completedAyahs: Int, totalAyahs: Int, totalBytes: Long) -> Unit)? = null
+    ): Result<Unit> = withContext(ioDispatcher) {
+        if (!isNetworkAvailable()) {
+            quranDao.upsertAudioDownload(
+                AudioDownloadEntity(
+                    reciterId = reciterId,
+                    surahNumber = surah.number,
+                    surahNameArabic = surah.nameArabic,
+                    totalAyahs = surah.ayahCount,
+                    downloadedAyahs = 0,
+                    totalBytes = 0L,
+                    status = DownloadStatus.FAILED.name,
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+            )
+            return@withContext Result.failure(IOException("لا يوجد اتصال بالإنترنت لتنزيل السورة."))
+        }
+
+        val dir = surahDir(reciterId, surah.number)
+        if (!dir.exists()) dir.mkdirs()
+
+        var completedAyahs = 0
+        var totalBytes = 0L
+
+        quranDao.upsertAudioDownload(
+            AudioDownloadEntity(
+                reciterId = reciterId,
+                surahNumber = surah.number,
+                surahNameArabic = surah.nameArabic,
+                totalAyahs = surah.ayahCount,
+                downloadedAyahs = 0,
+                totalBytes = 0L,
+                status = DownloadStatus.DOWNLOADING.name,
+                updatedAtMillis = System.currentTimeMillis()
+            )
+        )
+
+        return@withContext runCatching {
+            for (ayahNum in 1..surah.ayahCount) {
+                if (checkCancellation()) {
+                    throw CancellationException("تم إلغاء تنزيل السورة بناء على طلب المستخدم.")
+                }
+
+                val destFile = ayahFile(reciterId, surah.number, ayahNum)
+                if (destFile.exists() && destFile.length() > 0L) {
+                    val isValidExisting = runCatching {
+                        AudioSourceManager.validateDownloadedAyahFile(destFile)
+                        true
+                    }.getOrDefault(false)
+
+                    if (isValidExisting) {
                         completedAyahs++
                         totalBytes += destFile.length()
+                        onProgress?.invoke(completedAyahs, surah.ayahCount, totalBytes)
                         continue
+                    } else {
+                        destFile.delete()
+                    }
+                }
+
+                val candidateUrls = AudioSourceManager.getCandidateAyahUrls(reciterId, surah.number, ayahNum)
+                var downloadedThisAyah = false
+                var lastAyahError: Exception? = null
+
+                for (url in candidateUrls) {
+                    if (downloadedThisAyah) break
+                    if (checkCancellation()) {
+                        throw CancellationException("تم إلغاء التنزيل.")
                     }
 
-                    val url = RecitersCatalog.buildAyahUrl(reciterId, surah.number, ayahNum)
-                    val request = Request.Builder().url(url).build()
                     val tmpFile = File(dir, "${destFile.name}.tmp")
-
-                    okHttpClient.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) {
-                            throw IOException("تعذّر تنزيل الآية $ayahNum (HTTP ${response.code})")
-                        }
-                        val body = response.body ?: throw IOException("استجابة فارغة من الخادم")
-                        body.byteStream().use { input ->
-                            tmpFile.outputStream().use { output ->
-                                input.copyTo(output)
+                    try {
+                        val request = Request.Builder().url(url).build()
+                        okHttpClient.newCall(request).execute().use { response ->
+                            AudioSourceManager.validateHttpResponse(response)
+                            val body = response.body ?: throw IOException("استجابة فارغة من خادم التلاوة")
+                            body.byteStream().use { input ->
+                                tmpFile.outputStream().use { output ->
+                                    input.copyTo(output)
+                                }
                             }
                         }
+
+                        AudioSourceManager.validateDownloadedAyahFile(tmpFile)
+
+                        if (!tmpFile.renameTo(destFile)) {
+                            tmpFile.copyTo(destFile, overwrite = true)
+                            tmpFile.delete()
+                        }
+
+                        downloadedThisAyah = true
+                    } catch (e: Exception) {
+                        if (tmpFile.exists()) tmpFile.delete()
+                        lastAyahError = e
                     }
+                }
 
-                    if (!tmpFile.renameTo(destFile)) {
-                        tmpFile.copyTo(destFile, overwrite = true)
-                        tmpFile.delete()
-                    }
-
-                    completedAyahs++
-                    totalBytes += destFile.length()
-
-                    quranDao.upsertAudioDownload(
-                        AudioDownloadEntity(
-                            reciterId = reciterId,
-                            surahNumber = surah.number,
-                            surahNameArabic = surah.nameArabic,
-                            totalAyahs = surah.ayahCount,
-                            downloadedAyahs = completedAyahs,
-                            totalBytes = totalBytes,
-                            status = DownloadStatus.DOWNLOADING.name,
-                            updatedAtMillis = System.currentTimeMillis()
-                        )
+                if (!downloadedThisAyah) {
+                    throw IOException(
+                        "فشل تنزيل الآية $ayahNum من جميع خوادم التلاوة المتاحة: ${lastAyahError?.message}"
                     )
                 }
+
+                completedAyahs++
+                totalBytes += destFile.length()
+                onProgress?.invoke(completedAyahs, surah.ayahCount, totalBytes)
 
                 quranDao.upsertAudioDownload(
                     AudioDownloadEntity(
@@ -196,11 +315,30 @@ class QuranAudioDownloadManager(
                         totalAyahs = surah.ayahCount,
                         downloadedAyahs = completedAyahs,
                         totalBytes = totalBytes,
-                        status = DownloadStatus.DOWNLOADED.name,
+                        status = DownloadStatus.DOWNLOADING.name,
                         updatedAtMillis = System.currentTimeMillis()
                     )
                 )
-            }.onFailure {
+            }
+
+            quranDao.upsertAudioDownload(
+                AudioDownloadEntity(
+                    reciterId = reciterId,
+                    surahNumber = surah.number,
+                    surahNameArabic = surah.nameArabic,
+                    totalAyahs = surah.ayahCount,
+                    downloadedAyahs = completedAyahs,
+                    totalBytes = totalBytes,
+                    status = DownloadStatus.DOWNLOADED.name,
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+            )
+        }.onFailure { err ->
+            if (err is CancellationException) {
+                // User cancelled: clean any partial tmp files and delete the row or mark failed
+                cleanTmpFiles(reciterId, surah.number)
+                quranDao.deleteAudioDownload(reciterId, surah.number)
+            } else {
                 quranDao.upsertAudioDownload(
                     AudioDownloadEntity(
                         reciterId = reciterId,
@@ -215,13 +353,35 @@ class QuranAudioDownloadManager(
                 )
             }
         }
+    }
+
+    suspend fun cancelDownload(reciterId: String, surahNumber: Int) = withContext(ioDispatcher) {
+        runCatching {
+            WorkManager.getInstance(context).cancelAllWorkByTag(
+                SurahDownloadWorker.workTag(reciterId, surahNumber)
+            )
+        }
+        cleanTmpFiles(reciterId, surahNumber)
+        val existing = quranDao.getAudioDownload(reciterId, surahNumber)
+        if (existing != null && existing.status != DownloadStatus.DOWNLOADED.name) {
+            quranDao.deleteAudioDownload(reciterId, surahNumber)
+        }
+    }
 
     suspend fun deleteSurahDownload(reciterId: String, surahNumber: Int) = withContext(ioDispatcher) {
+        cancelDownload(reciterId, surahNumber)
         val dir = surahDir(reciterId, surahNumber)
         if (dir.exists()) {
             dir.deleteRecursively()
         }
         quranDao.deleteAudioDownload(reciterId, surahNumber)
+    }
+
+    private fun cleanTmpFiles(reciterId: String, surahNumber: Int) {
+        val dir = surahDir(reciterId, surahNumber)
+        if (dir.exists()) {
+            dir.listFiles { file -> file.name.endsWith(".tmp") }?.forEach { it.delete() }
+        }
     }
 
     private fun surahDir(reciterId: String, surahNumber: Int): File {

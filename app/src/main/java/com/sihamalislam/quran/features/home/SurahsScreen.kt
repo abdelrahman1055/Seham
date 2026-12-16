@@ -76,7 +76,7 @@ fun SurahsScreen(
         is QuranIntegrityState.Failed -> {
             QuranIntegrityHaltedScreen(
                 failure = integrity.failure,
-                onRetry = viewModel::verifyQuranDataset,
+                onRetry = viewModel::retryIntegrityCheck,
                 modifier = modifier
             )
         }
