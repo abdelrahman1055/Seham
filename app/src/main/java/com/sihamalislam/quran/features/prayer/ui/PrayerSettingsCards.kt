@@ -116,7 +116,11 @@ fun AdhanSoundCard(
     onPreview: (AdhanSound) -> Unit,
     isEnglish: Boolean,
     modifier: Modifier = Modifier,
-    title: String? = null
+    title: String? = null,
+    customName: String? = null,
+    onPickCustom: () -> Unit = {},
+    onClearCustom: () -> Unit = {},
+    message: String? = null
 ) {
     Card(
         modifier = modifier
@@ -178,6 +182,89 @@ fun AdhanSoundCard(
                         }
                     }
                 }
+            }
+
+            Text(
+                text = if (isEnglish) "From your phone" else "من جهازك",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+            Text(
+                text = if (isEnglish) {
+                    "Pick any audio file on your phone and the app keeps its own copy, so it still works if you delete the original."
+                } else {
+                    "اختار أي ملف صوتي من تليفونك، والتطبيق بيحفظ نسخة عنده فبتفضل شغالة حتى لو مسحت الأصل."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("adhan_option_custom"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(
+                    selected = selected == AdhanSound.CUSTOM,
+                    onClick = onPickCustom
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = customName
+                            ?: if (isEnglish) "No file chosen yet" else "مفيش ملف مختار",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                if (customName != null) {
+                    IconButton(
+                        onClick = { onPreview(AdhanSound.CUSTOM) },
+                        modifier = Modifier.testTag("adhan_preview_custom")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = if (isEnglish) "Preview" else "تجربة",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextButton(
+                    onClick = onPickCustom,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("adhan_pick_custom_button")
+                ) {
+                    Text(
+                        text = if (isEnglish) "Choose a file" else "اختر من جهازك",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (customName != null) {
+                    TextButton(
+                        onClick = onClearCustom,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("adhan_clear_custom_button")
+                    ) {
+                        Text(text = if (isEnglish) "Remove" else "امسح الملف")
+                    }
+                }
+            }
+
+            message?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
     }

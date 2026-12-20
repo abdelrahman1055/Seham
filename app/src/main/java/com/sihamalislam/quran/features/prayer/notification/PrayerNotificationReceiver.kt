@@ -31,6 +31,8 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
         val sound = AdhanSound.fromId(
             intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_ADHAN_SOUND_ID)
         )
+        val customFilePath = intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_ADHAN_FILE_PATH)
+            ?.takeIf { java.io.File(it).exists() }
 
         showPrayerNotification(
             context = appContext,
@@ -39,7 +41,9 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             cityName = cityName
         )
 
-        if (sound.hasAudio) {
+        if (customFilePath != null) {
+            AdhanPlaybackService.play(appContext, prayerName, sound, customFilePath)
+        } else if (sound.hasAudio) {
             AdhanPlaybackService.play(appContext, prayerName, sound)
         }
 

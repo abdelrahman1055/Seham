@@ -42,6 +42,7 @@ object PrayerNotificationScheduler {
     const val EXTRA_FORMATTED_TIME = "extra_formatted_time"
     const val EXTRA_CITY_NAME = "extra_city_name"
     const val EXTRA_ADHAN_SOUND_ID = "extra_adhan_sound_id"
+    const val EXTRA_ADHAN_FILE_PATH = "extra_adhan_file_path"
 
     fun ensureNotificationChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -152,7 +153,15 @@ object PrayerNotificationScheduler {
 
         if (alarmManager != null) {
             upcomingAlarms.forEach { alarm ->
-                val pendingIntent = buildPendingIntent(appContext, alarm.prayer, alarm, prefs.adhanSoundId)
+                val customPath = com.sihamalislam.quran.features.prayer.adhan.CustomAdhanStore
+                    .absolutePath(appContext, prefs.customAdhanFileName)
+                val pendingIntent = buildPendingIntent(
+                    appContext,
+                    alarm.prayer,
+                    alarm,
+                    prefs.adhanSoundId,
+                    customPath
+                )
                 scheduleAlarmCompat(appContext, alarmManager, alarm.triggerAtMillis, pendingIntent)
             }
         }
@@ -222,7 +231,8 @@ object PrayerNotificationScheduler {
         context: Context,
         prayer: PrayerType,
         alarm: ScheduledPrayerAlarm?,
-        soundId: String? = null
+        soundId: String? = null,
+        customFilePath: String? = null
     ): PendingIntent {
         val intent = Intent(context, PrayerNotificationReceiver::class.java).apply {
             putExtra(EXTRA_PRAYER_TYPE, prayer.name)
@@ -232,6 +242,7 @@ object PrayerNotificationScheduler {
                 putExtra(EXTRA_CITY_NAME, alarm.cityName)
             }
             soundId?.let { putExtra(EXTRA_ADHAN_SOUND_ID, it) }
+            customFilePath?.let { putExtra(EXTRA_ADHAN_FILE_PATH, it) }
         }
         val requestCode = REQUEST_CODE_BASE + prayer.ordinal
         return PendingIntent.getBroadcast(

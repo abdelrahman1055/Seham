@@ -80,6 +80,12 @@ fun SettingsScreen(
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val audioPrefs by viewModel.audioPreferences.collectAsStateWithLifecycle()
     val prayerPrefs by viewModel.prayerPreferences.collectAsStateWithLifecycle()
+    val adhanMessage by viewModel.adhanMessage.collectAsStateWithLifecycle()
+    val customAdhanLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importCustomAdhan(uri)
+    }
     val strings = LocalAppStrings.current
     val extended = LocalSihamExtendedColors.current
     val accentColor = if (extended.isDarkSurface) {
@@ -461,7 +467,13 @@ fun SettingsScreen(
                         onSelect = viewModel::setAdhanSound,
                         onPreview = viewModel::previewAdhan,
                         isEnglish = strings.isEnglish,
-                        modifier = Modifier.testTag("settings_adhan_sound_card")
+                        modifier = Modifier.testTag("settings_adhan_sound_card"),
+                        customName = prayerPrefs.customAdhanDisplayName,
+                        onPickCustom = {
+                            runCatching { customAdhanLauncher.launch(arrayOf("audio/*")) }
+                        },
+                        onClearCustom = viewModel::clearCustomAdhan,
+                        message = adhanMessage
                     )
                 }
 

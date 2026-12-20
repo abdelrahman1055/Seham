@@ -134,6 +134,12 @@ fun PrayerTimesScreen(
         viewModel.reschedulePrayerAlarms()
     }
 
+    val customAdhanLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importCustomAdhan(uri)
+    }
+
     LaunchedEffect(Unit) {
         viewModel.refreshExactAlarmState()
     }
@@ -541,7 +547,13 @@ fun PrayerTimesScreen(
                     selected = AdhanSound.fromId(state.prayerPreferences.adhanSoundId),
                     onSelect = viewModel::setAdhanSound,
                     onPreview = viewModel::previewAdhan,
-                    isEnglish = strings.isEnglish
+                    isEnglish = strings.isEnglish,
+                    customName = state.prayerPreferences.customAdhanDisplayName,
+                    onPickCustom = {
+                        runCatching { customAdhanLauncher.launch(arrayOf("audio/*")) }
+                    },
+                    onClearCustom = viewModel::clearCustomAdhan,
+                    message = state.adhanMessage
                 )
             }
 

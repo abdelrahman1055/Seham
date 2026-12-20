@@ -18,7 +18,9 @@ import com.sihamalislam.quran.features.prayer.data.EgyptianCitiesCatalog
 import com.sihamalislam.quran.features.prayer.data.PrayerPreferencesRepository
 import com.sihamalislam.quran.features.prayer.domain.calculator.PrayerTimeCalculator
 import android.media.MediaPlayer
+import android.net.Uri
 import com.sihamalislam.quran.features.prayer.adhan.AdhanSound
+import com.sihamalislam.quran.features.prayer.adhan.CustomAdhanStore
 import com.sihamalislam.quran.features.prayer.alarm.ExactAlarmPermission
 import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
 import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
@@ -60,7 +62,8 @@ data class PrayerTimesUiState(
     val hijriOffset: Int = 0,
     val prayerPreferences: PrayerPreferences = PrayerPreferences(),
     val allCities: List<City> = EgyptianCitiesCatalog.cities,
-    val canScheduleExactAlarms: Boolean = true
+    val canScheduleExactAlarms: Boolean = true,
+    val adhanMessage: String? = null
 )
 
 class PrayerTimesViewModel(
@@ -208,8 +211,48 @@ class PrayerTimesViewModel(
 
     fun setAdhanSound(sound: AdhanSound) {
         stopAdhanPreview()
+        if (sound.isCustom && latestPrefs.customAdhanFileName.isNullOrBlank()) {
+            _uiState.value = _uiState.value.copy(
+                adhanMessage = "اختار ملف من جهازك الأول."
+            )
+            return
+        }
+        _uiState.value = _uiState.value.copy(adhanMessage = null)
         viewModelScope.launch {
             preferencesRepository.setAdhanSoundId(sound.id)
+            rescheduleAlarmsIfContextAvailable()
+        }
+    }
+
+    /** ينسخ ملف صوتي اختاره المستخدم داخل مساحة التطبيق ويستخدمه كأذان. */
+    fun importCustomAdhan(uri: Uri) {
+        val context = appContext ?: return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(adhanMessage = "بنسخ الملف...")
+            CustomAdhanStore(context).import(uri)
+                .onSuccess { imported ->
+                    preferencesRepository.setCustomAdhan(imported.fileName, imported.displayName)
+                    preferencesRepository.setAdhanSoundId(AdhanSound.CUSTOM.id)
+                    _uiState.value = _uiState.value.copy(
+                        adhanMessage = "تم. الأذان بقى من جهازك: ${imported.displayName}"
+                    )
+                    rescheduleAlarmsIfContextAvailable()
+                }
+                .onFailure { error ->
+                    _uiState.value = _uiState.value.copy(
+                        adhanMessage = error.message ?: "مش قادر أستخدم الملف ده."
+                    )
+                }
+        }
+    }
+
+    fun clearCustomAdhan() {
+        stopAdhanPreview()
+        val context = appContext ?: return
+        viewModelScope.launch {
+            CustomAdhanStore(context).deleteAll()
+            preferencesRepository.clearCustomAdhan()
+            _uiState.value = _uiState.value.copy(adhanMessage = null)
             rescheduleAlarmsIfContextAvailable()
         }
     }
@@ -230,9 +273,26 @@ class PrayerTimesViewModel(
     /** يسمع المستخدم التسجيل قبل ما يختاره، ويتوقف تلقائيًا بعد ٢٠ ثانية. */
     fun previewAdhan(sound: AdhanSound) {
         stopAdhanPreview()
-        if (!sound.hasAudio) return
         val context = appContext ?: return
-        val player = runCatching { MediaPlayer.create(context, sound.rawResId) }.getOrNull() ?: return
+        val player = when {
+            sound.isCustom -> {
+                val path = CustomAdhanStore.absolutePath(context, latestPrefs.customAdhanFileName)
+                if (path == null) {
+                    _uiState.value = _uiState.value.copy(
+                        adhanMessage = "الملف اللي اخترته مش موجود، اختار واحد تاني."
+                    )
+                    return
+                }
+                runCatching {
+                    MediaPlayer().apply {
+                        setDataSource(path)
+                        prepare()
+                    }
+                }.getOrNull()
+            }
+            sound.hasAudio -> runCatching { MediaPlayer.create(context, sound.rawResId) }.getOrNull()
+            else -> null
+        } ?: return
         previewPlayer = player
         player.setOnCompletionListener { stopAdhanPreview() }
         runCatching { player.start() }

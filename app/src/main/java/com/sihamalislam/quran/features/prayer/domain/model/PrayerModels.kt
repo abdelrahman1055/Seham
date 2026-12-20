@@ -128,7 +128,9 @@ data class PrayerPreferences(
     val notifyMaghrib: Boolean = true,
     val notifyIsha: Boolean = true,
     val offsets: PrayerOffsets = PrayerOffsets(),
-    val adhanSoundId: String = "haram"
+    val adhanSoundId: String = "mecca",
+    val customAdhanFileName: String? = null,
+    val customAdhanDisplayName: String? = null
 ) {
     fun isNotificationEnabledFor(prayer: PrayerType): Boolean {
         if (!notificationsEnabled) return false

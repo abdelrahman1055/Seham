@@ -37,10 +37,13 @@ class AdhanPlaybackService : Service() {
 
         val sound = AdhanSound.fromId(intent?.getStringExtra(EXTRA_SOUND_ID))
         val prayerName = intent?.getStringExtra(EXTRA_PRAYER_NAME).orEmpty()
+        val customFile = intent?.getStringExtra(EXTRA_FILE_PATH)
+            ?.let { java.io.File(it) }
+            ?.takeIf { it.exists() && it.length() > 0 }
 
-        startForeground(NOTIFICATION_ID, buildNotification(prayerName, sound))
+        startForeground(NOTIFICATION_ID, buildNotification(prayerName, sound, customFile))
 
-        if (!sound.hasAudio) {
+        if (customFile == null && !sound.hasAudio) {
             stopPlayback()
             return START_NOT_STICKY
         }
@@ -49,12 +52,16 @@ class AdhanPlaybackService : Service() {
         return try {
             val mediaPlayer = MediaPlayer()
             player = mediaPlayer
-            resources.openRawResourceFd(sound.rawResId).use { descriptor ->
-                mediaPlayer.setDataSource(
-                    descriptor.fileDescriptor,
-                    descriptor.startOffset,
-                    descriptor.length
-                )
+            if (customFile != null) {
+                mediaPlayer.setDataSource(customFile.absolutePath)
+            } else {
+                resources.openRawResourceFd(sound.rawResId).use { descriptor ->
+                    mediaPlayer.setDataSource(
+                        descriptor.fileDescriptor,
+                        descriptor.startOffset,
+                        descriptor.length
+                    )
+                }
             }
             mediaPlayer.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -76,13 +83,17 @@ class AdhanPlaybackService : Service() {
         }
     }
 
-    private fun buildNotification(prayerName: String, sound: AdhanSound) =
+    private fun buildNotification(
+        prayerName: String,
+        sound: AdhanSound,
+        customFile: java.io.File?
+    ) =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(
                 if (prayerName.isBlank()) "الأذان" else "أذان $prayerName"
             )
-            .setContentText(if (sound.hasAudio) "الأذان شغّال" else "تنبيه صلاة")
+            .setContentText(if (customFile != null || sound.hasAudio) "الأذان شغّال" else "تنبيه صلاة")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOngoing(true)
@@ -168,14 +179,21 @@ class AdhanPlaybackService : Service() {
         const val ACTION_STOP = "com.sihamalislam.quran.action.STOP_ADHAN"
         const val EXTRA_PRAYER_NAME = "extra_adhan_prayer_name"
         const val EXTRA_SOUND_ID = "extra_adhan_sound_id"
+        const val EXTRA_FILE_PATH = "extra_adhan_file_path"
         const val CHANNEL_ID = "siham_adhan_playback"
         const val NOTIFICATION_ID = 5310
 
-        fun play(context: Context, prayerName: String, sound: AdhanSound) {
+        fun play(
+            context: Context,
+            prayerName: String,
+            sound: AdhanSound,
+            filePath: String? = null
+        ) {
             val intent = Intent(context, AdhanPlaybackService::class.java).apply {
                 action = ACTION_PLAY
                 putExtra(EXTRA_PRAYER_NAME, prayerName)
                 putExtra(EXTRA_SOUND_ID, sound.id)
+                filePath?.let { putExtra(EXTRA_FILE_PATH, it) }
             }
             runCatching { ContextCompat.startForegroundService(context, intent) }
         }

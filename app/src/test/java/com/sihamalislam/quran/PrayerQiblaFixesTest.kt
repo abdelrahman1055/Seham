@@ -92,6 +92,27 @@ class PrayerQiblaFixesTest {
     }
 
     @Test
+    fun `custom adhan is selectable and never counted as a bundled recording`() {
+        assertEquals(AdhanSound.CUSTOM, AdhanSound.fromId("custom"))
+        assertTrue(AdhanSound.CUSTOM.isCustom)
+        assertFalse(AdhanSound.CUSTOM.hasAudio)
+        assertTrue(AdhanSound.selectable.none { it == AdhanSound.CUSTOM })
+        assertTrue(AdhanSound.selectable.any { it == AdhanSound.SILENT })
+        assertEquals(4, AdhanSound.selectable.size)
+    }
+
+    @Test
+    fun `custom adhan file names keep a safe audio extension`() {
+        assertEquals("mp3", com.sihamalislam.quran.features.prayer.adhan.CustomAdhanStore.extensionFor("adhan.mp3"))
+        assertEquals("m4a", com.sihamalislam.quran.features.prayer.adhan.CustomAdhanStore.extensionFor("Fajr.ADHAN.M4A"))
+        assertEquals("ogg", com.sihamalislam.quran.features.prayer.adhan.CustomAdhanStore.extensionFor("rec.ogg"))
+        // امتداد غير صوتي أو ملف بدون امتداد يرجع mp3
+        assertEquals("mp3", com.sihamalislam.quran.features.prayer.adhan.CustomAdhanStore.extensionFor("adhan.exe"))
+        assertEquals("mp3", com.sihamalislam.quran.features.prayer.adhan.CustomAdhanStore.extensionFor("adhan"))
+        assertEquals("mp3", com.sihamalislam.quran.features.prayer.adhan.CustomAdhanStore.extensionFor(null))
+    }
+
+    @Test
     fun `adhan sounds resolve by id with haram as default and silent without audio`() {
         assertEquals(AdhanSound.HARAM, AdhanSound.fromId(null))
         assertEquals(AdhanSound.HARAM, AdhanSound.fromId("not-a-sound"))
