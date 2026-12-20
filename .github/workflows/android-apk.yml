@@ -132,6 +132,22 @@ jobs:
           path: seham-alislam-${{ github.ref_name }}.apk
           retention-days: 30
 
+      # A branch build publishes its own tag so it can be downloaded with one tap,
+      # and never touches the "latest" release he runs from main.
+      - name: Publish branch test release
+        if: github.ref == 'refs/heads/seham-prayer-qibla'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: adhan-test
+          name: نسخة تجريبية - الأذان والقبلة
+          prerelease: true
+          body: |
+            نسخة تجريبية من فرع seham-prayer-qibla: صوت أذان حقيقي، إذن المنبه الدقيق،
+            تعديل يدوي لدقايق كل صلاة، وتصحيح الانحراف المغناطيسي للقبلة.
+            الالتزام: ${{ github.sha }}
+          files: seham-alislam-${{ github.ref_name }}.apk
+          make_latest: false
+
       # Only main publishes the shared "latest" release, so a branch build
       # never replaces the build he is running on his phone.
       - name: Delete previous "latest" release
