@@ -113,9 +113,10 @@ class PrayerQiblaFixesTest {
     }
 
     @Test
-    fun `adhan sounds resolve by id with haram as default and silent without audio`() {
-        assertEquals(AdhanSound.HARAM, AdhanSound.fromId(null))
-        assertEquals(AdhanSound.HARAM, AdhanSound.fromId("not-a-sound"))
+    fun `adhan sounds resolve by id with mecca as default and silent without audio`() {
+        assertEquals(AdhanSound.MECCA, AdhanSound.fromId(null))
+        assertEquals(AdhanSound.MECCA, AdhanSound.fromId("not-a-sound"))
+        assertEquals(AdhanSound.HARAM, AdhanSound.fromId("haram"))
         assertEquals(AdhanSound.RAMADAN, AdhanSound.fromId("ramadan"))
         assertEquals(AdhanSound.MECCA, AdhanSound.fromId("mecca"))
         assertTrue(AdhanSound.HARAM.hasAudio)
