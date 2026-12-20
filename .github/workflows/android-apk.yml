@@ -96,6 +96,25 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "seham-alislam-${GITHUB_REF_NAME}.apk"
           ls -l "seham-alislam-${GITHUB_REF_NAME}.apk"
 
+      - name: Verify adhan audio inside the APK
+        run: |
+          {
+            echo "### APK contents check"
+            echo '```'
+            ls -l app/build/outputs/apk/debug/app-debug.apk
+            unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "res/raw/|assets/licenses/" || echo "MISSING adhan assets"
+            echo '```'
+            echo "### Audio decode check"
+            echo '```'
+            rm -rf /tmp/apkcheck && mkdir -p /tmp/apkcheck && cd /tmp/apkcheck
+            unzip -o -j "$GITHUB_WORKSPACE/app/build/outputs/apk/debug/app-debug.apk" 'res/raw/*' > /dev/null
+            for f in *; do
+              echo "$f -> $(ffprobe -v error -show_entries format=format_name,duration -of default=nw=1 "$f" | tr '\n' ' ')"
+              if ffmpeg -v error -i "$f" -f null -; then echo "   decodes clean"; else echo "   DECODE FAILED"; exit 1; fi
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Keep APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
