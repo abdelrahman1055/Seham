@@ -2,7 +2,7 @@ name: Build and publish APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, seham-prayer-qibla]
   workflow_dispatch:
 
 permissions:
@@ -46,6 +46,22 @@ jobs:
             exit 1
           fi
 
+      - name: Run unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports-${{ github.ref_name }}
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Build debug APK
         run: |
           if [ ! -f debug.keystore ]; then
@@ -56,22 +72,26 @@ jobs:
 
       - name: Stage APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk seham-alislam.apk
-          ls -l seham-alislam.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "seham-alislam-${GITHUB_REF_NAME}.apk"
+          ls -l "seham-alislam-${GITHUB_REF_NAME}.apk"
 
       - name: Keep APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: seham-alislam-debug-apk
-          path: seham-alislam.apk
+          name: seham-alislam-debug-apk-${{ github.ref_name }}
+          path: seham-alislam-${{ github.ref_name }}.apk
           retention-days: 30
 
+      # Only main publishes the shared "latest" release, so a branch build
+      # never replaces the build he is running on his phone.
       - name: Delete previous "latest" release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release delete latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
 
       - name: Publish "latest" release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -79,5 +99,5 @@ jobs:
           body: |
             أحدث نسخة من تطبيق سهام الإسلام.
             الالتزام: ${{ github.sha }}
-          files: seham-alislam.apk
+          files: seham-alislam-${{ github.ref_name }}.apk
           make_latest: true

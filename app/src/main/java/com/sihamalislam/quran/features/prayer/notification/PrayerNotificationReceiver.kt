@@ -10,7 +10,9 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.example.MainActivity
+import com.sihamalislam.quran.features.prayer.adhan.AdhanAlarmActivity
+import com.sihamalislam.quran.features.prayer.adhan.AdhanPlaybackService
+import com.sihamalislam.quran.features.prayer.adhan.AdhanSound
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,14 +28,20 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             ?: prayerType.arabicName
         val formattedTime = intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_FORMATTED_TIME).orEmpty()
         val cityName = intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_CITY_NAME).orEmpty()
+        val sound = AdhanSound.fromId(
+            intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_ADHAN_SOUND_ID)
+        )
 
         showPrayerNotification(
             context = appContext,
-            prayerType = prayerType,
             prayerName = prayerName,
             formattedTime = formattedTime,
             cityName = cityName
         )
+
+        if (sound.hasAudio) {
+            AdhanPlaybackService.play(appContext, prayerName, sound)
+        }
 
         // Schedule tomorrow's occurrence of this prayer (and keep all 5 up to date)
         val pendingResult = goAsync()
@@ -48,7 +56,6 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
 
     private fun showPrayerNotification(
         context: Context,
-        prayerType: PrayerType,
         prayerName: String,
         formattedTime: String,
         cityName: String
@@ -77,13 +84,10 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             }
         }
 
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val contentIntent = PendingIntent.getActivity(
+        val fullScreenIntent = PendingIntent.getActivity(
             context,
-            NOTIFICATION_ID_BASE + prayerType.ordinal,
-            launchIntent,
+            NOTIFICATION_ID_BASE + 100,
+            AdhanAlarmActivity.intent(context, prayerName, formattedTime, cityName),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -92,15 +96,17 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
-            .setContentIntent(contentIntent)
+            .setContentIntent(fullScreenIntent)
+            .setFullScreenIntent(fullScreenIntent, true)
             .build()
 
         runCatching {
             NotificationManagerCompat.from(context)
-                .notify(NOTIFICATION_ID_BASE + prayerType.ordinal, notification)
+                .notify(NOTIFICATION_ID_BASE, notification)
         }
     }
 

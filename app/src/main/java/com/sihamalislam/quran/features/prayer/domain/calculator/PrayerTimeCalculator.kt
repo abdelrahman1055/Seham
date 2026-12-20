@@ -9,6 +9,7 @@ import com.batoulapps.adhan.PrayerTimes as AdhanPrayerTimes
 import com.batoulapps.adhan.data.DateComponents
 import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
 import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerOffsets
 import com.sihamalislam.quran.features.prayer.domain.model.NextPrayerInfo
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerTimes
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
@@ -60,7 +61,8 @@ object PrayerTimeCalculator {
         timeZoneId: String,
         calculationMethod: CalculationMethod,
         asrMethod: AsrJuristicMethod,
-        hijriDayOffset: Int
+        hijriDayOffset: Int,
+        offsets: PrayerOffsets = PrayerOffsets()
     ): PrayerTimes {
         val zone = resolveZone(timeZoneId)
         val parameters = parametersFor(calculationMethod, asrMethod)
@@ -73,16 +75,20 @@ object PrayerTimeCalculator {
 
         return PrayerTimes(
             date = date,
-            fajr = adhanTimes.fajr.toLocalTime(zone),
+            fajr = adhanTimes.fajr.toLocalTime(zone).shiftedBy(offsets.fajr),
             sunrise = adhanTimes.sunrise.toLocalTime(zone),
-            dhuhr = adhanTimes.dhuhr.toLocalTime(zone),
-            asr = adhanTimes.asr.toLocalTime(zone),
-            maghrib = adhanTimes.maghrib.toLocalTime(zone),
-            isha = adhanTimes.isha.toLocalTime(zone),
+            dhuhr = adhanTimes.dhuhr.toLocalTime(zone).shiftedBy(offsets.dhuhr),
+            asr = adhanTimes.asr.toLocalTime(zone).shiftedBy(offsets.asr),
+            maghrib = adhanTimes.maghrib.toLocalTime(zone).shiftedBy(offsets.maghrib),
+            isha = adhanTimes.isha.toLocalTime(zone).shiftedBy(offsets.isha),
             gregorianDateText = formatGregorianDate(date),
             hijriDateText = formatHijriDate(date, hijriDayOffset)
         )
     }
+
+    /** يزيح الوقت بالدقائق حسب التعديل اليدوي للمستخدم. */
+    private fun LocalTime.shiftedBy(minutes: Int): LocalTime =
+        if (minutes == 0) this else this.plusMinutes(minutes.toLong())
 
     /**
      * الصلاة القادمة والوقت المتبقي عليها.

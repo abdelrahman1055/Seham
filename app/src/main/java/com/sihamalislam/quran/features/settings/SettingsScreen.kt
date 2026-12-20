@@ -65,7 +65,9 @@ import com.sihamalislam.quran.core.domain.model.AppLanguage
 import com.sihamalislam.quran.core.domain.model.ReadingFontSizePreset
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
 import com.sihamalislam.quran.features.audio.data.RecitersCatalog
+import com.sihamalislam.quran.features.prayer.adhan.AdhanSound
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
+import com.sihamalislam.quran.features.prayer.ui.AdhanSoundCard
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -450,6 +452,17 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+
+                // Adhan sound selection
+                item {
+                    AdhanSoundCard(
+                        selected = AdhanSound.fromId(prayerPrefs.adhanSoundId),
+                        onSelect = viewModel::setAdhanSound,
+                        onPreview = viewModel::previewAdhan,
+                        isEnglish = strings.isEnglish,
+                        modifier = Modifier.testTag("settings_adhan_sound_card")
+                    )
                 }
 
                 // Prayer Time (Adhan) Notifications

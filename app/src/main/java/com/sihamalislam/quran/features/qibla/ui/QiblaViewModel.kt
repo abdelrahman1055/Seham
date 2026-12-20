@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.sihamalislam.quran.core.design.util.VibratorHelper
 import com.sihamalislam.quran.features.prayer.data.EgyptianCitiesCatalog
 import com.sihamalislam.quran.features.prayer.data.PrayerPreferencesRepository
+import com.sihamalislam.quran.features.qibla.domain.MagneticDeclination
 import com.sihamalislam.quran.features.qibla.domain.QiblaCalculator
 import com.sihamalislam.quran.features.qibla.sensor.CompassSensorState
 import com.sihamalislam.quran.features.qibla.sensor.QiblaCompassSensorManager
@@ -27,7 +28,8 @@ data class QiblaUiState(
     val isFacingQibla: Boolean = false,
     val isSensorAvailable: Boolean = true,
     val isCalibrationNeeded: Boolean = false,
-    val sensorAccuracy: Int = 3
+    val sensorAccuracy: Int = 3,
+    val declinationDegrees: Double = 0.0
 )
 
 class QiblaViewModel(
@@ -54,13 +56,15 @@ class QiblaViewModel(
 
                 val bearing = QiblaCalculator.calculateQiblaBearing(lat, lng)
                 val dist = QiblaCalculator.distanceToKaabaKm(lat, lng)
+                val declination = MagneticDeclination.forLocation(lat, lng)
 
                 _uiState.value = _uiState.value.copy(
                     cityName = name,
                     latitude = lat,
                     longitude = lng,
                     qiblaBearing = bearing,
-                    distanceKm = dist
+                    distanceKm = dist,
+                    declinationDegrees = declination
                 )
                 recalculateDeviation()
             }
@@ -93,8 +97,12 @@ class QiblaViewModel(
 
     private fun recalculateDeviation() {
         val bearing = _uiState.value.qiblaBearing
-        val heading = _uiState.value.currentHeading.toDouble()
-        val dev = QiblaCalculator.calculateDeviation(bearing, heading)
+        // البوصلة تعطي الشمال المغناطيسي، والقبلة محسوبة عن الشمال الحقيقي.
+        val trueHeading = QiblaCalculator.applyDeclination(
+            magneticHeading = _uiState.value.currentHeading.toDouble(),
+            declinationDegrees = _uiState.value.declinationDegrees
+        )
+        val dev = QiblaCalculator.calculateDeviation(bearing, trueHeading)
         val facing = QiblaCalculator.isFacingQibla(dev, toleranceDegrees = 4.0)
 
         if (facing && !wasFacingQibla) {

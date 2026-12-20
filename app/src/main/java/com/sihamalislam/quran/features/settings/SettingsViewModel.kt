@@ -13,6 +13,7 @@ import com.sihamalislam.quran.features.audio.data.AudioPreferences
 import com.sihamalislam.quran.features.audio.data.AudioPreferencesRepository
 import com.sihamalislam.quran.features.audio.player.QuranAudioController
 import com.sihamalislam.quran.features.memorization.notification.MemorizationReminderScheduler
+import com.sihamalislam.quran.features.prayer.adhan.AdhanSound
 import com.sihamalislam.quran.features.prayer.data.PrayerPreferencesRepository
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerPreferences
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
@@ -93,6 +94,46 @@ class SettingsViewModel(
                 minute = safeMinute
             )
         }
+    }
+
+    private var adhanPreviewPlayer: android.media.MediaPlayer? = null
+
+    fun setAdhanSound(sound: AdhanSound) {
+        stopAdhanPreview()
+        val repo = prayerPreferencesRepository ?: return
+        viewModelScope.launch {
+            repo.setAdhanSoundId(sound.id)
+            runCatching { PrayerNotificationScheduler.rescheduleFromPreferences(appContext) }
+        }
+    }
+
+    fun previewAdhan(sound: AdhanSound) {
+        stopAdhanPreview()
+        if (!sound.hasAudio) return
+        val player = runCatching { android.media.MediaPlayer.create(appContext, sound.rawResId) }
+            .getOrNull() ?: return
+        adhanPreviewPlayer = player
+        player.setOnCompletionListener { stopAdhanPreview() }
+        runCatching { player.start() }
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(20_000L)
+            stopAdhanPreview()
+        }
+    }
+
+    fun stopAdhanPreview() {
+        runCatching {
+            adhanPreviewPlayer?.let { player ->
+                if (player.isPlaying) player.stop()
+                player.release()
+            }
+        }
+        adhanPreviewPlayer = null
+    }
+
+    override fun onCleared() {
+        stopAdhanPreview()
+        super.onCleared()
     }
 
     fun setPrayerNotificationsEnabled(enabled: Boolean) {

@@ -33,13 +33,15 @@ data class ScheduledPrayerAlarm(
 
 object PrayerNotificationScheduler {
 
-    const val CHANNEL_ID = "siham_prayer_adhan_notifications"
+    const val CHANNEL_ID = "siham_prayer_adhan_v2"
+    const val LEGACY_CHANNEL_ID = "siham_prayer_adhan_notifications"
     const val DAILY_RESCHEDULE_WORK_NAME = "siham_prayer_daily_reschedule"
 
     const val EXTRA_PRAYER_TYPE = "extra_prayer_type"
     const val EXTRA_PRAYER_ARABIC_NAME = "extra_prayer_arabic_name"
     const val EXTRA_FORMATTED_TIME = "extra_formatted_time"
     const val EXTRA_CITY_NAME = "extra_city_name"
+    const val EXTRA_ADHAN_SOUND_ID = "extra_adhan_sound_id"
 
     fun ensureNotificationChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -52,9 +54,15 @@ object PrayerNotificationScheduler {
             ).apply {
                 description = "تنبيهات دخول أوقات الصلوات الخمس حسب المدينة وطريقة الحساب"
                 enableVibration(true)
+                // الصوت يشغّله AdhanPlaybackService كاملًا، فالقناة نفسها صامتة
+                // حتى لا يشتغل صوتان مع بعض.
+                setSound(null, null)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             }
             manager.createNotificationChannel(channel)
         }
+        // القناة القديمة كانت بنغمة إشعار افتراضية؛ نحذفها حتى لا تتكرر الأصوات.
+        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
     }
 
     /**
@@ -79,7 +87,8 @@ object PrayerNotificationScheduler {
             timeZoneId = cityZone.id,
             calculationMethod = prefs.calculationMethod,
             asrMethod = prefs.asrJuristicMethod,
-            hijriDayOffset = prefs.hijriDayOffset
+            hijriDayOffset = prefs.hijriDayOffset,
+            offsets = prefs.offsets
         )
         val tomorrowTimes = PrayerTimeCalculator.calculate(
             date = tomorrow,
@@ -88,7 +97,8 @@ object PrayerNotificationScheduler {
             timeZoneId = cityZone.id,
             calculationMethod = prefs.calculationMethod,
             asrMethod = prefs.asrJuristicMethod,
-            hijriDayOffset = prefs.hijriDayOffset
+            hijriDayOffset = prefs.hijriDayOffset,
+            offsets = prefs.offsets
         )
 
         return PrayerType.dailyObligatoryPrayers.mapNotNull { prayer ->
@@ -142,8 +152,8 @@ object PrayerNotificationScheduler {
 
         if (alarmManager != null) {
             upcomingAlarms.forEach { alarm ->
-                val pendingIntent = buildPendingIntent(appContext, alarm.prayer, alarm)
-                scheduleAlarmCompat(alarmManager, alarm.triggerAtMillis, pendingIntent)
+                val pendingIntent = buildPendingIntent(appContext, alarm.prayer, alarm, prefs.adhanSoundId)
+                scheduleAlarmCompat(appContext, alarmManager, alarm.triggerAtMillis, pendingIntent)
             }
         }
 
@@ -161,10 +171,29 @@ object PrayerNotificationScheduler {
     }
 
     private fun scheduleAlarmCompat(
+        context: Context,
         alarmManager: AlarmManager,
         triggerAtMillis: Long,
         pendingIntent: PendingIntent
     ) {
+        val showIntent = PendingIntent.getActivity(
+            context,
+            SHOW_INTENT_REQUEST_CODE,
+            Intent(context, com.example.MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        // setAlarmClock هو الأدق، ويظهر أيقونة المنبه في شريط الحالة،
+        // ويسمح بتشغيل خدمة الأذان من الخلفية على أندرويد ١٢+.
+        val alarmClockSet = runCatching {
+            alarmManager.setAlarmClock(
+                AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
+                pendingIntent
+            )
+        }.isSuccess
+        if (alarmClockSet) return
+
         val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
         } else {
@@ -192,7 +221,8 @@ object PrayerNotificationScheduler {
     private fun buildPendingIntent(
         context: Context,
         prayer: PrayerType,
-        alarm: ScheduledPrayerAlarm?
+        alarm: ScheduledPrayerAlarm?,
+        soundId: String? = null
     ): PendingIntent {
         val intent = Intent(context, PrayerNotificationReceiver::class.java).apply {
             putExtra(EXTRA_PRAYER_TYPE, prayer.name)
@@ -201,6 +231,7 @@ object PrayerNotificationScheduler {
                 putExtra(EXTRA_FORMATTED_TIME, alarm.formattedTime)
                 putExtra(EXTRA_CITY_NAME, alarm.cityName)
             }
+            soundId?.let { putExtra(EXTRA_ADHAN_SOUND_ID, it) }
         }
         val requestCode = REQUEST_CODE_BASE + prayer.ordinal
         return PendingIntent.getBroadcast(
@@ -227,4 +258,5 @@ object PrayerNotificationScheduler {
     }
 
     private const val REQUEST_CODE_BASE = 5100
+    private const val SHOW_INTENT_REQUEST_CODE = 6200
 }
