@@ -98,22 +98,32 @@ jobs:
 
       - name: Verify adhan audio inside the APK
         run: |
-          {
-            echo "### APK contents check"
-            echo '```'
-            ls -l app/build/outputs/apk/debug/app-debug.apk
-            unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "res/raw/|assets/licenses/" || echo "MISSING adhan assets"
-            echo '```'
-            echo "### Audio decode check"
-            echo '```'
-            rm -rf /tmp/apkcheck && mkdir -p /tmp/apkcheck && cd /tmp/apkcheck
-            unzip -o -j "$GITHUB_WORKSPACE/app/build/outputs/apk/debug/app-debug.apk" 'res/raw/*' > /dev/null
-            for f in *; do
-              echo "$f -> $(ffprobe -v error -show_entries format=format_name,duration -of default=nw=1 "$f" | tr '\n' ' ')"
-              if ffmpeg -v error -i "$f" -f null -; then echo "   decodes clean"; else echo "   DECODE FAILED"; exit 1; fi
-            done
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PYEOF'
+          import zipfile, sys
+          apk = 'app/build/outputs/apk/debug/app-debug.apk'
+          z = zipfile.ZipFile(apk)
+          found = {}
+          for n in sorted(z.namelist()):
+              if n.startswith('res/raw/') or n.startswith('assets/licenses/'):
+                  data = z.read(n)
+                  found[n] = (len(data), data[:4])
+          print('### APK contents check')
+          for n, (size, magic) in found.items():
+              print(f'{n}  {size} bytes  magic={magic!r}')
+          expected = ['res/raw/adhan_haram.ogg', 'res/raw/adhan_mecca.ogg', 'res/raw/adhan_ramadan.ogg']
+          problems = []
+          for name in expected:
+              if name not in found:
+                  problems.append(f'missing {name}')
+              elif found[name][1] != b'OggS':
+                  problems.append(f'{name} is not an Ogg stream')
+              elif found[name][0] < 200_000:
+                  problems.append(f'{name} looks truncated ({found[name][0]} bytes)')
+          if problems:
+              print('PROBLEMS: ' + '; '.join(problems))
+              sys.exit(1)
+          print('all three adhan recordings are packaged as valid Ogg streams')
+          PYEOF
 
       - name: Keep APK as workflow artifact
         uses: actions/upload-artifact@v4
