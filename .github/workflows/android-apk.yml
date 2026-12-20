@@ -47,9 +47,30 @@ jobs:
           fi
 
       - name: Run unit tests
+        id: unit_tests
         run: |
+          set -o pipefail
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-test.log
+
+      - name: Summarize unit test failures
+        if: failure() && steps.unit_tests.outcome == 'failure'
+        run: |
+          {
+            echo "### Compile or build errors"
+            echo '```'
+            grep -E "^e: |^w: .*error" /tmp/gradle-test.log | head -40 || true
+            echo '```'
+            echo "### What went wrong"
+            echo '```'
+            grep -A 12 -E "What went wrong|Execution failed for task" /tmp/gradle-test.log | head -60 || true
+            echo '```'
+            echo "### Failing tests"
+            echo '```'
+            grep -h -A 4 "<failure" app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -80 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
       - name: Upload unit test reports
         if: always()
