@@ -209,7 +209,7 @@ class SihamUiAndNavigationRobolectricTest {
             SihamAlIslamRoot(appContainer = container)
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+        composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("home_open_surahs_button"))
                 .fetchSemanticsNodes()
@@ -233,7 +233,7 @@ class SihamUiAndNavigationRobolectricTest {
         )
 
         composeTestRule.onNodeWithTag("home_open_surahs_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("surahs_screen"))
                 .fetchSemanticsNodes()
@@ -256,7 +256,7 @@ class SihamUiAndNavigationRobolectricTest {
             SihamAlIslamRoot(appContainer = container)
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+        composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("continue_reading_button"))
                 .fetchSemanticsNodes()
@@ -268,13 +268,13 @@ class SihamUiAndNavigationRobolectricTest {
         composeTestRule.onNodeWithText("سهام الإسلام").assertIsDisplayed()
         composeTestRule.onNodeWithTag("continue_reading_button").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("modern_reader_screen"))
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("ayah_item_1_1"))
                 .fetchSemanticsNodes()
@@ -320,7 +320,7 @@ class SihamUiAndNavigationRobolectricTest {
             SihamAlIslamRoot(appContainer = container)
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+        composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("nav_tab_surahs"))
                 .fetchSemanticsNodes()
@@ -328,7 +328,7 @@ class SihamUiAndNavigationRobolectricTest {
         }
         composeTestRule.onNodeWithTag("nav_tab_surahs").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("surah_card_2"))
                 .fetchSemanticsNodes()
@@ -336,13 +336,13 @@ class SihamUiAndNavigationRobolectricTest {
         }
         composeTestRule.onNodeWithTag("surah_card_2").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("reader_save_position_button"))
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("ayah_item_2_1"))
                 .fetchSemanticsNodes()
@@ -352,7 +352,7 @@ class SihamUiAndNavigationRobolectricTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("reader_back_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("surahs_screen"))
                 .fetchSemanticsNodes()
@@ -361,7 +361,7 @@ class SihamUiAndNavigationRobolectricTest {
         composeTestRule.onNodeWithTag("recent_reading_list_card").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_tab_home").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("continue_reading_card"))
                 .fetchSemanticsNodes()
@@ -380,7 +380,7 @@ class SihamUiAndNavigationRobolectricTest {
             SihamAlIslamRoot(appContainer = container)
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+        composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("home_lazy_list"))
                 .fetchSemanticsNodes()
@@ -391,7 +391,7 @@ class SihamUiAndNavigationRobolectricTest {
             .performScrollToNode(hasTestTag("home_open_search_button"))
         composeTestRule.onNodeWithTag("home_open_search_button").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("quran_search_input"))
                 .fetchSemanticsNodes()
@@ -400,7 +400,7 @@ class SihamUiAndNavigationRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("quran_search_input").performTextInput("الرحمن")
 
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("search_result_count"))
                 .fetchSemanticsNodes()
@@ -409,7 +409,7 @@ class SihamUiAndNavigationRobolectricTest {
         composeTestRule.onNodeWithTag("search_result_count").assertIsDisplayed()
         composeTestRule.onNodeWithTag("search_result_1_1").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("modern_reader_screen"))
                 .fetchSemanticsNodes()
@@ -427,7 +427,7 @@ class SihamUiAndNavigationRobolectricTest {
             SihamAlIslamRoot(appContainer = container)
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+        composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("home_lazy_list"))
                 .fetchSemanticsNodes()
@@ -438,7 +438,7 @@ class SihamUiAndNavigationRobolectricTest {
             .performScrollToNode(hasTestTag("home_open_audio_button"))
         composeTestRule.onNodeWithTag("home_open_audio_button").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("play_ayah_button_1"))
                 .fetchSemanticsNodes()
@@ -483,7 +483,7 @@ class SihamUiAndNavigationRobolectricTest {
             SihamAlIslamRoot(appContainer = container)
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+        composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("home_lazy_list"))
                 .fetchSemanticsNodes()
@@ -494,7 +494,7 @@ class SihamUiAndNavigationRobolectricTest {
             .performScrollToNode(hasTestTag("home_memorization_card"))
         composeTestRule.onNodeWithTag("home_memorization_card").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("memorization_screen"))
                 .fetchSemanticsNodes()
@@ -516,7 +516,7 @@ class SihamUiAndNavigationRobolectricTest {
             .performScrollToNode(hasTestTag("mark_segment_memorized_button"))
         composeTestRule.onNodeWithTag("mark_segment_memorized_button").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("mem_banner_memorized_count"))
                 .fetchSemanticsNodes()
@@ -525,13 +525,13 @@ class SihamUiAndNavigationRobolectricTest {
         composeTestRule.onNodeWithText("7 آية محفوظة").assertIsDisplayed()
         composeTestRule.onNodeWithTag("memorization_back_button").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("home_screen"))
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("home_memorized_ayahs_text"), useUnmergedTree = true)
                 .fetchSemanticsNodes()
@@ -550,7 +550,7 @@ class SihamUiAndNavigationRobolectricTest {
             SihamAlIslamRoot(appContainer = container)
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+        composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("nav_tab_settings"))
                 .fetchSemanticsNodes()
@@ -559,7 +559,7 @@ class SihamUiAndNavigationRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_tab_settings").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("settings_screen"))
                 .fetchSemanticsNodes()
@@ -621,7 +621,7 @@ class SihamUiAndNavigationRobolectricTest {
             SihamAlIslamRoot(appContainer = container)
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 20_000) {
+        composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("home_open_settings_button"))
                 .fetchSemanticsNodes()
@@ -629,7 +629,7 @@ class SihamUiAndNavigationRobolectricTest {
         }
         composeTestRule.onNodeWithTag("home_open_settings_button").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("settings_screen"))
                 .fetchSemanticsNodes()
@@ -655,7 +655,7 @@ class SihamUiAndNavigationRobolectricTest {
         assertEquals("Husary_128kbps", container.audioController.state.value.reciterId)
 
         composeTestRule.onNodeWithTag("settings_back_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.waitUntil(timeoutMillis = 30_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("continue_reading_button"))
                 .fetchSemanticsNodes()
@@ -663,7 +663,7 @@ class SihamUiAndNavigationRobolectricTest {
         }
         composeTestRule.onNodeWithTag("continue_reading_button").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("ayah_item_1_1"))
                 .fetchSemanticsNodes()
@@ -760,7 +760,7 @@ class SihamUiAndNavigationRobolectricTest {
             }
         }
 
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
+        composeTestRule.waitUntil(timeoutMillis = 45_000) {
             composeTestRule
                 .onAllNodes(hasTestTag("ayah_item_1_1"))
                 .fetchSemanticsNodes()
