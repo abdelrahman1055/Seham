@@ -108,7 +108,6 @@ class MemorizationViewModel(
         previewAyahsFlow,
         memorizationRepository.observeAllSegments(),
         memorizationRepository.observeDailyLogs(),
-        memorizationRepository.observeSummary(),
         audioPreferencesRepository.preferences,
         draftFlow,
         talqeenStateFlow
@@ -122,10 +121,16 @@ class MemorizationViewModel(
         val allSegments = values[3] as List<MemorizationSegment>
         @Suppress("UNCHECKED_CAST")
         val logs = values[4] as List<MemorizationDailyLog>
-        val summary = values[5] as MemorizationSummary
-        val audioPrefs = values[6] as com.sihamalislam.quran.features.audio.data.AudioPreferences
-        val draft = values[7] as DraftSelection
-        val talqeen = values[8] as TalqeenState
+        val audioPrefs = values[5] as com.sihamalislam.quran.features.audio.data.AudioPreferences
+        val draft = values[6] as DraftSelection
+        val talqeen = values[7] as TalqeenState
+
+        // The segments are already observed above, so the summary is derived from that same
+        // list instead of querying the same table a second time.
+        val summary = memorizationRepository.summarizeSegments(
+            segments = allSegments,
+            nowMillis = System.currentTimeMillis()
+        )
 
         val activeSeg = allSegments.firstOrNull { it.id == draft.activeSegmentId }
         val activeRangeStart = activeSeg?.startAyah ?: draft.fromAyah
