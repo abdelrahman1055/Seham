@@ -62,6 +62,34 @@ interface QuranDao {
         juzNumber: Int?
     ): List<AyahSearchProjection>
 
+    /**
+     * نفس بحث [searchAyahCandidates] لكن مع سورة محددة.
+     *
+     * الصيغة `(:surahNumber IS NULL OR a.surahNumber = :surahNumber)` تمنع SQLite من استخدام
+     * فهرس (surahNumber, ayahNumber) لأنه لا يعرف قيمة المعامل وقت التخطيط، فيصبح البحث مسحاً
+     * كاملاً للجدول. هنا الشرط مكتوب مباشرة، فيستخدم الفهرس ثم يطبق باقي الشروط على النتائج.
+     */
+    @Query(
+        """
+        SELECT a.*, s.nameArabic AS surahNameArabic
+        FROM ayahs a
+        INNER JOIN surahs s ON s.number = a.surahNumber
+        WHERE a.surahNumber = :surahNumber
+          AND (:juzNumber IS NULL OR a.juz = :juzNumber)
+          AND (
+              a.normalizedText LIKE '%' || :tokenA || '%'
+              OR a.normalizedTextCompact LIKE '%' || :tokenB || '%'
+          )
+        ORDER BY a.globalIndex ASC
+        """
+    )
+    suspend fun searchAyahCandidatesInSurah(
+        tokenA: String,
+        tokenB: String,
+        surahNumber: Int,
+        juzNumber: Int?
+    ): List<AyahSearchProjection>
+
     @Query(
         """
         SELECT a.juz AS juzNumber,
