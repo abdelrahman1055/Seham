@@ -80,6 +80,25 @@ fun SihamAlIslamRoot(
     // تفضيلات الصلاة تُقرأ هنا لأن الوضع الليلي التلقائي يعتمد على مواقيت المغرب والفجر.
     val prayerPreferences by appContainer.prayerPreferencesRepository.preferences
         .collectAsStateWithLifecycle(initialValue = PrayerPreferences())
+
+    // One instance each for the whole app. The home screen, the surah index and the prayer
+    // screen then read the same state instead of every destination building its own view model
+    // and loading the same rows, preferences and prayer times again.
+    val appContext = LocalContext.current.applicationContext
+    val sharedHomeViewModel: HomeViewModel = viewModel(
+        factory = HomeViewModel.Factory(
+            quranRepository = appContainer.quranRepository,
+            preferencesRepository = appContainer.preferencesRepository,
+            memorizationRepository = appContainer.memorizationRepository
+        )
+    )
+    val sharedPrayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel =
+        viewModel(
+            factory = com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel.Factory(
+                preferencesRepository = appContainer.prayerPreferencesRepository,
+                appContext = appContext
+            )
+        )
     val appStrings = stringsFor(preferences.appLanguage)
     val layoutDirection = if (preferences.appLanguage == AppLanguage.ENGLISH) {
         LayoutDirection.Ltr
@@ -184,20 +203,9 @@ fun SihamAlIslamRoot(
                     popExitTransition = { fadeOut(animationSpec = tween(200)) }
                 ) {
                     composable<HomeRoute> {
-                        val homeViewModel: HomeViewModel = viewModel(
-                            factory = HomeViewModel.Factory(
-                                quranRepository = appContainer.quranRepository,
-                                preferencesRepository = appContainer.preferencesRepository,
-                                memorizationRepository = appContainer.memorizationRepository
-                            )
-                        )
-                        val appContext = LocalContext.current.applicationContext
-                        val prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel = viewModel(
-                            factory = com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel.Factory(
-                                preferencesRepository = appContainer.prayerPreferencesRepository,
-                                appContext = appContext
-                            )
-                        )
+                        val homeViewModel: HomeViewModel = sharedHomeViewModel
+                        val prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel =
+                            sharedPrayerViewModel
                         HomeScreen(
                             viewModel = homeViewModel,
                             prayerViewModel = prayerViewModel,
@@ -235,13 +243,7 @@ fun SihamAlIslamRoot(
                     }
 
                     composable<SurahsRoute> {
-                        val surahsViewModel: HomeViewModel = viewModel(
-                            factory = HomeViewModel.Factory(
-                                quranRepository = appContainer.quranRepository,
-                                preferencesRepository = appContainer.preferencesRepository,
-                                memorizationRepository = appContainer.memorizationRepository
-                            )
-                        )
+                        val surahsViewModel: HomeViewModel = sharedHomeViewModel
                         SurahsScreen(
                             viewModel = surahsViewModel,
                             onNavigateBack = { navigateTopLevel(HomeRoute) },
@@ -344,13 +346,8 @@ fun SihamAlIslamRoot(
                             navDeepLink { uriPattern = "siham://prayer-times" }
                         )
                     ) {
-                        val appContext = LocalContext.current.applicationContext
-                        val prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel = viewModel(
-                            factory = com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel.Factory(
-                                preferencesRepository = appContainer.prayerPreferencesRepository,
-                                appContext = appContext
-                            )
-                        )
+                        val prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel =
+                            sharedPrayerViewModel
                         com.sihamalislam.quran.features.prayer.ui.PrayerTimesScreen(
                             viewModel = prayerViewModel,
                             onNavigateBack = { navController.popBackStack() },
