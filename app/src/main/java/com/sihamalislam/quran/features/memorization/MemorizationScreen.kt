@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -73,6 +72,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sihamalislam.quran.core.design.components.MemorizationSkeleton
 import com.sihamalislam.quran.core.design.components.QuranIntegrityHaltedScreen
 import com.sihamalislam.quran.core.design.components.RubElHizbBadge
 import com.sihamalislam.quran.core.design.components.formatAyahMarker
@@ -98,9 +98,9 @@ fun MemorizationScreen(
 
     when (val integrity = state.integrityState) {
         is QuranIntegrityState.Loading -> {
-            Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            MemorizationSkeleton(
+                modifier = modifier.testTag("memorization_loading_skeleton")
+            )
         }
         is QuranIntegrityState.Failed -> {
             QuranIntegrityHaltedScreen(
