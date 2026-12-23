@@ -75,13 +75,23 @@ internal fun String.toArabicIndicDigits(): String = buildString(length) {
     }
 }
 
-/** عدّاد تنازلي بصيغة ساعة:دقيقة:ثانية بالأرقام العربية. */
+/**
+ * عدّاد تنازلي بالأرقام العربية بصيغة ساعة:دقيقة:ثانية.
+ *
+ * المجموعة الأولى لا تُحشى بصفر بادئ: الصفر العربي الهندي «٠» نقطة صغيرة تبدو
+ * كشرطة سائبة قبل الساعات، ووقتها يكفي أن تُحذف الساعات كلها عند الصفر.
+ */
 internal fun formatCountdownText(millis: Long): String {
     val totalSeconds = (millis / 1000L).coerceAtLeast(0L)
     val hours = totalSeconds / 3600L
     val minutes = (totalSeconds % 3600L) / 60L
     val seconds = totalSeconds % 60L
-    return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds).toArabicIndicDigits()
+    val text = when {
+        hours > 0L -> String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+        minutes > 0L -> String.format(Locale.US, "%d:%02d", minutes, seconds)
+        else -> String.format(Locale.US, "%d", seconds)
+    }
+    return text.toArabicIndicDigits()
 }
 
 /** ألوان شاشة الرئيسية، مشتقة من التصميم ومتوافقة مع المظهر الداكن. */
@@ -179,7 +189,7 @@ internal fun HomeCreamHeroCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(296.dp)
+            .height(268.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(palette.cardFill)
             .border(1.dp, palette.cardStroke, RoundedCornerShape(28.dp))
@@ -189,7 +199,7 @@ internal fun HomeCreamHeroCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 22.dp, start = 18.dp, end = 18.dp),
+                .padding(top = 20.dp, start = 18.dp, end = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -215,7 +225,7 @@ internal fun HomeCreamHeroCard(
                 color = palette.muted,
                 maxLines = 1
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             CityPill(name = cityName, palette = palette, onClick = onOpenPrayerTimes)
         }
     }
@@ -613,8 +623,8 @@ private fun DrawScope.drawMosqueSilhouette(palette: HomeCreamPalette, stroke: St
     line(centerX - 143.dp.toPx(), baseY, centerX + 143.dp.toPx(), baseY)
 
     // القبة الرئيسية
-    val domeRadius = 32.dp.toPx()
-    val domeCenterY = baseY - 42.dp.toPx()
+    val domeRadius = 30.dp.toPx()
+    val domeCenterY = baseY - 40.dp.toPx()
     dome(centerX, domeCenterY, domeRadius)
     line(centerX - domeRadius, domeCenterY, centerX - domeRadius, baseY)
     line(centerX + domeRadius, domeCenterY, centerX + domeRadius, baseY)
@@ -636,10 +646,10 @@ private fun DrawScope.drawMosqueSilhouette(palette: HomeCreamPalette, stroke: St
     // المآذن
     listOf(-1f, 1f).forEach { sign ->
         val minaretX = centerX + sign * 78.dp.toPx()
-        val minaretTop = baseY - 72.dp.toPx()
+        val minaretTop = baseY - 62.dp.toPx()
         line(minaretX, minaretTop, minaretX, baseY)
         dome(minaretX, minaretTop, 6.5.dp.toPx())
-        line(minaretX, minaretTop - 6.5.dp.toPx(), minaretX, minaretTop - 15.dp.toPx())
+        line(minaretX, minaretTop - 6.5.dp.toPx(), minaretX, minaretTop - 15.5.dp.toPx())
     }
 
     // الأقواس الجانبية
