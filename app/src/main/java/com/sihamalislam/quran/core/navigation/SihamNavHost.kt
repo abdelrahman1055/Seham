@@ -38,6 +38,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import com.sihamalislam.quran.app.di.AppContainer
 import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
@@ -326,7 +327,11 @@ fun SihamAlIslamRoot(
                         )
                     }
 
-                    composable<PrayerTimesRoute> {
+                    composable<PrayerTimesRoute>(
+                        deepLinks = listOf(
+                            navDeepLink { uriPattern = "siham://prayer-times" }
+                        )
+                    ) {
                         val appContext = LocalContext.current.applicationContext
                         val prayerViewModel: com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel = viewModel(
                             factory = com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel.Factory(
