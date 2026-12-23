@@ -11,9 +11,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
+import com.sihamalislam.quran.features.prayer.data.PrayerPreferencesRepository
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerAlertMode
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class PrayerNotificationReceiver : BroadcastReceiver() {
@@ -27,18 +30,22 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
         val formattedTime = intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_FORMATTED_TIME).orEmpty()
         val cityName = intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_CITY_NAME).orEmpty()
 
-        showPrayerNotification(
-            context = appContext,
-            prayerType = prayerType,
-            prayerName = prayerName,
-            formattedTime = formattedTime,
-            cityName = cityName
-        )
-
         // Schedule tomorrow's occurrence of this prayer (and keep all 5 up to date)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                val preferences = PrayerPreferencesRepository(appContext).preferences.first()
+                val mode = preferences.alertModeFor(prayerType)
+                if (preferences.notificationsEnabled && mode != PrayerAlertMode.OFF) {
+                    showPrayerNotification(
+                        context = appContext,
+                        prayerType = prayerType,
+                        prayerName = prayerName,
+                        formattedTime = formattedTime,
+                        cityName = cityName,
+                        silent = mode == PrayerAlertMode.SILENT_NOTIFICATION
+                    )
+                }
                 PrayerNotificationScheduler.rescheduleFromPreferences(appContext)
             } finally {
                 pendingResult.finish()
@@ -51,7 +58,8 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
         prayerType: PrayerType,
         prayerName: String,
         formattedTime: String,
-        cityName: String
+        cityName: String,
+        silent: Boolean = false
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -61,7 +69,11 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             if (!granted) return
         }
 
-        PrayerNotificationScheduler.ensureNotificationChannel(context)
+        if (silent) {
+            PrayerNotificationScheduler.ensureSilentChannel(context)
+        } else {
+            PrayerNotificationScheduler.ensureNotificationChannel(context)
+        }
 
         val title = "حان الآن موعد صلاة $prayerName"
         val body = buildString {
@@ -87,13 +99,19 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, PrayerNotificationScheduler.CHANNEL_ID)
+        val channelId = if (silent) {
+            PrayerNotificationScheduler.SILENT_CHANNEL_ID
+        } else {
+            PrayerNotificationScheduler.CHANNEL_ID
+        }
+        val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(if (silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
+            .setCategory(if (silent) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
+            .setSilent(silent)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
             .build()
