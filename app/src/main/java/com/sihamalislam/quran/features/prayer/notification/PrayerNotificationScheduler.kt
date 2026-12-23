@@ -33,7 +33,6 @@ data class ScheduledPrayerAlarm(
 
 object PrayerNotificationScheduler {
 
-    const val CHANNEL_ID = "siham_prayer_adhan_notifications"
     const val SILENT_CHANNEL_ID = "siham_prayer_silent_notifications"
     const val CHANNEL_ID = "siham_prayer_adhan_v2"
     const val LEGACY_CHANNEL_ID = "siham_prayer_adhan_notifications"
