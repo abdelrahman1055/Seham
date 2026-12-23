@@ -29,6 +29,14 @@ class MemorizationRepository(
             computeSummary(entities, clock())
         }
 
+    /**
+     * Builds the same summary [observeSummary] produces, from a list of segments a caller
+     * already holds. This lets a screen that already observes every segment reuse that one
+     * load instead of running the same table query a second time.
+     */
+    fun summarizeSegments(segments: List<MemorizationSegment>, nowMillis: Long): MemorizationSummary =
+        summarize(segments.map { it.toSpan() }, nowMillis)
+
     suspend fun getSummaryOnce(): MemorizationSummary = withContext(ioDispatcher) {
         val entities = memorizationDao.getAllSegmentsOnce()
         computeSummary(entities, clock())
@@ -155,13 +163,42 @@ class MemorizationRepository(
     private fun computeSummary(
         entities: List<MemorizationSegmentEntity>,
         nowMillis: Long
+    ): MemorizationSummary = summarize(entities.map { it.toSpan() }, nowMillis)
+
+    private data class SegmentSpan(
+        val surahNumber: Int,
+        val startAyah: Int,
+        val endAyah: Int,
+        val isMemorized: Boolean,
+        val nextReviewAtMillis: Long
+    )
+
+    private fun MemorizationSegmentEntity.toSpan() = SegmentSpan(
+        surahNumber = surahNumber,
+        startAyah = startAyah,
+        endAyah = endAyah,
+        isMemorized = isMemorized,
+        nextReviewAtMillis = nextReviewAtMillis
+    )
+
+    private fun MemorizationSegment.toSpan() = SegmentSpan(
+        surahNumber = surahNumber,
+        startAyah = startAyah,
+        endAyah = endAyah,
+        isMemorized = isMemorized,
+        nextReviewAtMillis = nextReviewAtMillis
+    )
+
+    private fun summarize(
+        spans: List<SegmentSpan>,
+        nowMillis: Long
     ): MemorizationSummary {
         val endOfToday = SpacedRepetitionScheduler.endOfTodayMillis(nowMillis)
         val memorizedAyahKeys = HashSet<Long>()
         val dueAyahKeys = HashSet<Long>()
         var dueSegments = 0
 
-        for (seg in entities) {
+        for (seg in spans) {
             if (!seg.isMemorized) continue
             for (ayah in seg.startAyah..seg.endAyah) {
                 val key = (seg.surahNumber.toLong() shl 16) or ayah.toLong()
@@ -180,7 +217,7 @@ class MemorizationRepository(
             memorizedAyahsCount = memorizedAyahKeys.size,
             dueForReviewAyahsCount = dueAyahKeys.size,
             dueForReviewSegmentsCount = dueSegments,
-            totalSegmentsCount = entities.size
+            totalSegmentsCount = spans.size
         )
     }
 }
