@@ -33,6 +33,39 @@ object PrayerTimeCalculator {
 
     private val FALLBACK_ZONE: ZoneId = ZoneId.of("Africa/Cairo")
 
+    /**
+     * ذاكرة مؤقتة لمواقيت يوم واحد لمدينة واحدة.
+     *
+     * الحساب دالة خالصة لمدخلاته، وكل ما يؤثر فيه (التاريخ، الإحداثيات، المنطقة الزمنية، طريقة
+     * الحساب، المذهب، تعديل التاريخ الهجري، والتعديلات اليدوية بالدقائق) جزء من مفتاح الذاكرة،
+     * فأي تغيير في الإعدادات يعطي مفتاحاً جديداً تلقائياً ولا يُخدم نتيجة قديمة.
+     * الصلاحية ٢٤ ساعة: المدخلات نفسها لا تتغير، والصلاحية موجودة فقط حتى لا يبقى شيء محسوب
+     * قبل تغيير في قواعد التوقيت الصيفي محفوظاً للأبد.
+     */
+    private const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L
+    private const val CACHE_LIMIT = 32
+    private val cacheLock = Any()
+    private val cache = object : LinkedHashMap<CacheKey, CacheEntry>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, CacheEntry>): Boolean =
+            size > CACHE_LIMIT
+    }
+
+    private data class CacheKey(
+        val date: LocalDate,
+        val latitude: Double,
+        val longitude: Double,
+        val timeZoneId: String,
+        val calculationMethod: CalculationMethod,
+        val asrMethod: AsrJuristicMethod,
+        val hijriDayOffset: Int,
+        val offsets: PrayerOffsets
+    )
+
+    private data class CacheEntry(
+        val computedAtMillis: Long,
+        val times: PrayerTimes
+    )
+
     private val ARABIC_WEEKDAYS = listOf(
         "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"
     )
@@ -64,6 +97,24 @@ object PrayerTimeCalculator {
         hijriDayOffset: Int,
         offsets: PrayerOffsets = PrayerOffsets()
     ): PrayerTimes {
+        val cacheKey = CacheKey(
+            date = date,
+            latitude = latitude,
+            longitude = longitude,
+            timeZoneId = timeZoneId,
+            calculationMethod = calculationMethod,
+            asrMethod = asrMethod,
+            hijriDayOffset = hijriDayOffset,
+            offsets = offsets
+        )
+        val nowMillis = System.currentTimeMillis()
+        synchronized(cacheLock) {
+            val cached = cache[cacheKey]
+            if (cached != null && nowMillis - cached.computedAtMillis < CACHE_TTL_MS) {
+                return cached.times
+            }
+        }
+
         val zone = resolveZone(timeZoneId)
         val parameters = parametersFor(calculationMethod, asrMethod)
 
@@ -73,7 +124,7 @@ object PrayerTimeCalculator {
             parameters
         )
 
-        return PrayerTimes(
+        val computed = PrayerTimes(
             date = date,
             fajr = adhanTimes.fajr.toLocalTime(zone).shiftedBy(offsets.fajr),
             sunrise = adhanTimes.sunrise.toLocalTime(zone),
@@ -84,6 +135,10 @@ object PrayerTimeCalculator {
             gregorianDateText = formatGregorianDate(date),
             hijriDateText = formatHijriDate(date, hijriDayOffset)
         )
+        synchronized(cacheLock) {
+            cache[cacheKey] = CacheEntry(computedAtMillis = nowMillis, times = computed)
+        }
+        return computed
     }
 
     /** يزيح الوقت بالدقائق حسب التعديل اليدوي للمستخدم. */
