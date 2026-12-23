@@ -52,6 +52,7 @@ class PrayerPreferencesRepository(private val context: Context) {
         val ADHAN_SOUND_ID = stringPreferencesKey("adhan_sound_id")
         val CUSTOM_ADHAN_FILE = stringPreferencesKey("custom_adhan_file")
         val CUSTOM_ADHAN_NAME = stringPreferencesKey("custom_adhan_name")
+        val AUTO_NIGHT_MODE = booleanPreferencesKey("auto_night_mode")
     }
 
     val preferences: Flow<PrayerPreferences> = context.prayerPreferencesDataStore.data.map { prefs ->
@@ -89,7 +90,8 @@ class PrayerPreferencesRepository(private val context: Context) {
             ),
             adhanSoundId = prefs[Keys.ADHAN_SOUND_ID] ?: "mecca",
             customAdhanFileName = prefs[Keys.CUSTOM_ADHAN_FILE],
-            customAdhanDisplayName = prefs[Keys.CUSTOM_ADHAN_NAME]
+            customAdhanDisplayName = prefs[Keys.CUSTOM_ADHAN_NAME],
+            autoNightMode = prefs[Keys.AUTO_NIGHT_MODE] ?: true
         )
     }
 
@@ -230,6 +232,13 @@ class PrayerPreferencesRepository(private val context: Context) {
     suspend fun setAdhanSoundId(soundId: String) {
         context.prayerPreferencesDataStore.edit { prefs ->
             prefs[Keys.ADHAN_SOUND_ID] = soundId
+        }
+    }
+
+    /** تشغيل أو إيقاف الوضع الليلي التلقائي بعد المغرب. */
+    suspend fun setAutoNightMode(enabled: Boolean) {
+        context.prayerPreferencesDataStore.edit { prefs ->
+            prefs[Keys.AUTO_NIGHT_MODE] = enabled
         }
     }
 
