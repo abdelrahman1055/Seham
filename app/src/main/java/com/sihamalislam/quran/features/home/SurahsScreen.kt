@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,8 +46,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sihamalislam.quran.core.design.components.QuranIntegrityHaltedScreen
 import com.sihamalislam.quran.core.design.components.RubElHizbBadge
+import com.sihamalislam.quran.core.design.components.SurahsIndexSkeleton
 import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
+import com.sihamalislam.quran.core.design.util.LoadMoreRow
+import com.sihamalislam.quran.core.design.util.rememberPagedWindow
 import com.sihamalislam.quran.core.domain.model.Bookmark
 import com.sihamalislam.quran.core.domain.model.JuzInfo
 import com.sihamalislam.quran.core.domain.model.QuranIntegrityState
@@ -69,9 +72,9 @@ fun SurahsScreen(
 
     when (val integrity = state.integrityState) {
         is QuranIntegrityState.Loading -> {
-            Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
+            SurahsIndexSkeleton(
+                modifier = modifier.testTag("surahs_loading_skeleton")
+            )
         }
         is QuranIntegrityState.Failed -> {
             QuranIntegrityHaltedScreen(
@@ -105,6 +108,17 @@ private fun SurahsScreenContent(
 ) {
     val strings = LocalAppStrings.current
     val extended = LocalSihamExtendedColors.current
+    val listState = rememberLazyListState()
+    // The surah window lives outside the lazy list: a LazyListScope block is not a composable
+    // context, so the paging state has to be created here and only read below.
+    val surahWindow = rememberPagedWindow(
+        totalCount = if (state.selectedTab == HomeIndexTab.SURAHS) {
+            state.filteredSurahs.size
+        } else {
+            0
+        },
+        listState = listState
+    )
 
     Scaffold(
         modifier = modifier
@@ -146,6 +160,7 @@ private fun SurahsScreenContent(
             contentAlignment = Alignment.TopCenter
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 760.dp),
@@ -228,7 +243,7 @@ private fun SurahsScreenContent(
                             }
                         } else {
                             items(
-                                items = state.filteredSurahs,
+                                items = state.filteredSurahs.take(surahWindow.visibleCount),
                                 key = { "surah_${it.number}" }
                             ) { surah ->
                                 SurahIndexCard(
@@ -237,6 +252,14 @@ private fun SurahsScreenContent(
                                     isDark = extended.isDarkSurface,
                                     onClick = { onOpenReader(surah.number, 1) }
                                 )
+                            }
+                            if (surahWindow.hasMore) {
+                                item(key = "surahs_load_more") {
+                                    LoadMoreRow(
+                                        hasMore = true,
+                                        onLoadMore = { surahWindow.loadMore() }
+                                    )
+                                }
                             }
                         }
                     }
