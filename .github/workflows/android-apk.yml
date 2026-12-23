@@ -2,7 +2,7 @@ name: Build and publish APK
 
 on:
   push:
-    branches: [main, seham-prayer-qibla]
+    branches: [main, seham-prayer-qibla, seham-home-redesign]
   workflow_dispatch:
 
 permissions:
