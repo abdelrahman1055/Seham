@@ -79,7 +79,7 @@ class PrayerPreferencesRepository(private val context: Context) {
                 .split(',')
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
-                .toSet()
+                .toSet(),
             offsets = PrayerOffsets(
                 fajr = PrayerOffsets.clamp(prefs[Keys.OFFSET_FAJR] ?: 0),
                 dhuhr = PrayerOffsets.clamp(prefs[Keys.OFFSET_DHUHR] ?: 0),
