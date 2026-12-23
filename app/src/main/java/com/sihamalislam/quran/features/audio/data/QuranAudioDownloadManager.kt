@@ -307,18 +307,23 @@ class QuranAudioDownloadManager(
                 totalBytes += destFile.length()
                 onProgress?.invoke(completedAyahs, surah.ayahCount, totalBytes)
 
-                quranDao.upsertAudioDownload(
-                    AudioDownloadEntity(
-                        reciterId = reciterId,
-                        surahNumber = surah.number,
-                        surahNameArabic = surah.nameArabic,
-                        totalAyahs = surah.ayahCount,
-                        downloadedAyahs = completedAyahs,
-                        totalBytes = totalBytes,
-                        status = DownloadStatus.DOWNLOADING.name,
-                        updatedAtMillis = System.currentTimeMillis()
+                // هذه السطور مجرد مؤشر تقدم، والواجهة تستلم كل آية عبر onProgress. لذلك
+                // تُكتب في قاعدة البيانات كل عشر آيات بدل كتابة سطر جديد لكل آية
+                // (سورة البقرة كانت تكتب ٢٨٦ مرة في تنزيل واحد).
+                if (completedAyahs % PROGRESS_WRITE_EVERY_AYAHS == 0) {
+                    quranDao.upsertAudioDownload(
+                        AudioDownloadEntity(
+                            reciterId = reciterId,
+                            surahNumber = surah.number,
+                            surahNameArabic = surah.nameArabic,
+                            totalAyahs = surah.ayahCount,
+                            downloadedAyahs = completedAyahs,
+                            totalBytes = totalBytes,
+                            status = DownloadStatus.DOWNLOADING.name,
+                            updatedAtMillis = System.currentTimeMillis()
+                        )
                     )
-                )
+                }
             }
 
             quranDao.upsertAudioDownload(
@@ -396,6 +401,9 @@ class QuranAudioDownloadManager(
     }
 
     companion object {
+        /** كل كم آية تُكتب حالة التنزيل في قاعدة البيانات أثناء التنزيل. */
+        private const val PROGRESS_WRITE_EVERY_AYAHS = 10
+
         private fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
