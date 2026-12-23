@@ -27,6 +27,17 @@ enum class PrayerType(val arabicName: String) {
 }
 
 /**
+ * طريقة التنبيه لكل صلاة: أذان بصوت، أو تنبيه صامت، أو بلا تنبيه.
+ * الوضع يُشتق من التفضيلات المحفوظة نفسها ([PrayerPreferences.alertModeFor])،
+ * فلا توجد نسخة ثانية من الإعدادات.
+ */
+enum class PrayerAlertMode(val arabicLabel: String) {
+    ADHAN("أذان"),
+    SILENT_NOTIFICATION("تنبيه صامت"),
+    OFF("صامت")
+}
+
+/**
  * طرق الحساب الفلكية المعتمدة في التطبيق.
  * كل طريقة تُقابل طريقة حساب في مكتبة adhan، والزوايا تأتي من المكتبة نفسها.
  */
@@ -126,11 +137,20 @@ data class PrayerPreferences(
     val notifyDhuhr: Boolean = true,
     val notifyAsr: Boolean = true,
     val notifyMaghrib: Boolean = true,
-    val notifyIsha: Boolean = true
+    val notifyIsha: Boolean = true,
+    /** أسماء الصلوات التي تُنبَّه بصمت (تنبيه بلا صوت) بدلاً من الأذان. */
+    val silentPrayers: Set<String> = emptySet()
 ) {
     fun isNotificationEnabledFor(prayer: PrayerType): Boolean {
         if (!notificationsEnabled) return false
         return isPrayerToggleActive(prayer)
+    }
+
+    /** وضع التنبيه الفعلي لهذه الصلاة كما هو محفوظ في التفضيلات. */
+    fun alertModeFor(prayer: PrayerType): PrayerAlertMode = when {
+        !isPrayerToggleActive(prayer) -> PrayerAlertMode.OFF
+        prayer.name in silentPrayers -> PrayerAlertMode.SILENT_NOTIFICATION
+        else -> PrayerAlertMode.ADHAN
     }
 
     fun isPrayerToggleActive(prayer: PrayerType): Boolean = when (prayer) {
