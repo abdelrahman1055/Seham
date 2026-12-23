@@ -46,7 +46,10 @@ class SearchViewModel(
     private val juzFilterFlow = MutableStateFlow<Int?>(null)
 
     private val searchResultsFlow = combine(
-        queryFlow.debounce { if (it.isBlank()) 0L else 180L },
+        // 300 ms after the last keystroke, so a burst of typing runs one search instead of
+        // one per letter. flatMapLatest below cancels the search that is still running when a
+        // newer query arrives, so an old result can never land after a new one.
+        queryFlow.debounce { if (it.isBlank()) 0L else SEARCH_DEBOUNCE_MS },
         surahFilterFlow,
         juzFilterFlow,
         quranRepository.integrityState
@@ -152,5 +155,10 @@ class SearchViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return SearchViewModel(quranRepository) as T
         }
+    }
+
+    companion object {
+        /** How long typing must pause before the query runs. */
+        const val SEARCH_DEBOUNCE_MS = 300L
     }
 }
