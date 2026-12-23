@@ -33,6 +33,8 @@ data class ScheduledPrayerAlarm(
 
 object PrayerNotificationScheduler {
 
+    const val CHANNEL_ID = "siham_prayer_adhan_notifications"
+    const val SILENT_CHANNEL_ID = "siham_prayer_silent_notifications"
     const val CHANNEL_ID = "siham_prayer_adhan_v2"
     const val LEGACY_CHANNEL_ID = "siham_prayer_adhan_notifications"
     const val DAILY_RESCHEDULE_WORK_NAME = "siham_prayer_daily_reschedule"
@@ -44,10 +46,9 @@ object PrayerNotificationScheduler {
     const val EXTRA_ADHAN_SOUND_ID = "extra_adhan_sound_id"
     const val EXTRA_ADHAN_FILE_PATH = "extra_adhan_file_path"
 
-    fun ensureNotificationChannel(context: Context) {
+    fun ensureNotificationChannel(context: Context): String {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+        if (manager != null && manager.getNotificationChannel(CHANNEL_ID) == null) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "مواقيت الصلاة والأذان",
@@ -63,7 +64,26 @@ object PrayerNotificationScheduler {
             manager.createNotificationChannel(channel)
         }
         // القناة القديمة كانت بنغمة إشعار افتراضية؛ نحذفها حتى لا تتكرر الأصوات.
-        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
+        runCatching { manager?.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
+        return CHANNEL_ID
+    }
+
+    /** قناة تنبيه صامتة لمن اختار «تنبيه صامت» لصلاة معيّنة. */
+    fun ensureSilentChannel(context: Context): String {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        if (manager != null && manager.getNotificationChannel(SILENT_CHANNEL_ID) == null) {
+            val channel = NotificationChannel(
+                SILENT_CHANNEL_ID,
+                "تنبيهات المواقيت الصامتة",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "تنبيهات دخول وقت الصلاة بلا صوت للصلوات التي اخترت لها تنبيهاً صامتاً"
+                setSound(null, null)
+                enableVibration(false)
+            }
+            manager.createNotificationChannel(channel)
+        }
+        return SILENT_CHANNEL_ID
     }
 
     /**

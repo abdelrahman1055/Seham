@@ -13,11 +13,21 @@ import androidx.core.content.ContextCompat
 import com.sihamalislam.quran.features.prayer.adhan.AdhanAlarmActivity
 import com.sihamalislam.quran.features.prayer.adhan.AdhanPlaybackService
 import com.sihamalislam.quran.features.prayer.adhan.AdhanSound
+import com.sihamalislam.quran.features.prayer.data.PrayerPreferencesRepository
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerAlertMode
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/**
+ * ينفّذ تنبيه الصلاة عند دخول وقتها.
+ *
+ * وضع كل صلاة محفوظ في التفضيلات: «أذان» يشغّل التسجيل المختار عبر [AdhanPlaybackService]
+ * مع إشعار ملء الشاشة، و«تنبيه صامت» يُظهر إشعاراً هادئاً بلا صوت ولا شاشة،
+ * و«صامت» لا يُظهر شيئاً.
+ */
 class PrayerNotificationReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -34,23 +44,29 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
         val customFilePath = intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_ADHAN_FILE_PATH)
             ?.takeIf { java.io.File(it).exists() }
 
-        showPrayerNotification(
-            context = appContext,
-            prayerName = prayerName,
-            formattedTime = formattedTime,
-            cityName = cityName
-        )
-
-        if (customFilePath != null) {
-            AdhanPlaybackService.play(appContext, prayerName, sound, customFilePath)
-        } else if (sound.hasAudio) {
-            AdhanPlaybackService.play(appContext, prayerName, sound)
-        }
-
         // Schedule tomorrow's occurrence of this prayer (and keep all 5 up to date)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                val preferences = PrayerPreferencesRepository(appContext).preferences.first()
+                val mode = preferences.alertModeFor(prayerType)
+                if (preferences.notificationsEnabled && mode != PrayerAlertMode.OFF) {
+                    val silent = mode == PrayerAlertMode.SILENT_NOTIFICATION
+                    showPrayerNotification(
+                        context = appContext,
+                        prayerName = prayerName,
+                        formattedTime = formattedTime,
+                        cityName = cityName,
+                        silent = silent
+                    )
+                    if (!silent) {
+                        if (customFilePath != null) {
+                            AdhanPlaybackService.play(appContext, prayerName, sound, customFilePath)
+                        } else if (sound.hasAudio) {
+                            AdhanPlaybackService.play(appContext, prayerName, sound)
+                        }
+                    }
+                }
                 PrayerNotificationScheduler.rescheduleFromPreferences(appContext)
             } finally {
                 pendingResult.finish()
@@ -62,7 +78,8 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
         context: Context,
         prayerName: String,
         formattedTime: String,
-        cityName: String
+        cityName: String,
+        silent: Boolean = false
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -72,7 +89,11 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             if (!granted) return
         }
 
-        PrayerNotificationScheduler.ensureNotificationChannel(context)
+        val channelId = if (silent) {
+            PrayerNotificationScheduler.ensureSilentChannel(context)
+        } else {
+            PrayerNotificationScheduler.ensureNotificationChannel(context)
+        }
 
         val title = "حان الآن موعد صلاة $prayerName"
         val body = buildString {
@@ -95,22 +116,30 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, PrayerNotificationScheduler.CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(fullScreenIntent)
-            .setFullScreenIntent(fullScreenIntent, true)
-            .build()
+
+        if (silent) {
+            builder
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setSilent(true)
+        } else {
+            builder
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setFullScreenIntent(fullScreenIntent, true)
+        }
 
         runCatching {
             NotificationManagerCompat.from(context)
-                .notify(NOTIFICATION_ID_BASE, notification)
+                .notify(NOTIFICATION_ID_BASE, builder.build())
         }
     }
 

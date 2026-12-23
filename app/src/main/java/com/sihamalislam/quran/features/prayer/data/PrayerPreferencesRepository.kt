@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
 import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerAlertMode
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerPreferences
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerOffsets
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
@@ -42,6 +43,7 @@ class PrayerPreferencesRepository(private val context: Context) {
         val NOTIFY_ASR = booleanPreferencesKey("prayer_notify_asr")
         val NOTIFY_MAGHRIB = booleanPreferencesKey("prayer_notify_maghrib")
         val NOTIFY_ISHA = booleanPreferencesKey("prayer_notify_isha")
+        val SILENT_PRAYERS = stringPreferencesKey("prayer_silent_prayers")
         val OFFSET_FAJR = intPreferencesKey("prayer_offset_fajr")
         val OFFSET_DHUHR = intPreferencesKey("prayer_offset_dhuhr")
         val OFFSET_ASR = intPreferencesKey("prayer_offset_asr")
@@ -73,6 +75,11 @@ class PrayerPreferencesRepository(private val context: Context) {
             notifyAsr = prefs[Keys.NOTIFY_ASR] ?: true,
             notifyMaghrib = prefs[Keys.NOTIFY_MAGHRIB] ?: true,
             notifyIsha = prefs[Keys.NOTIFY_ISHA] ?: true,
+            silentPrayers = (prefs[Keys.SILENT_PRAYERS] ?: "")
+                .split(',')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toSet()
             offsets = PrayerOffsets(
                 fajr = PrayerOffsets.clamp(prefs[Keys.OFFSET_FAJR] ?: 0),
                 dhuhr = PrayerOffsets.clamp(prefs[Keys.OFFSET_DHUHR] ?: 0),
@@ -139,17 +146,41 @@ class PrayerPreferencesRepository(private val context: Context) {
     }
 
     suspend fun setPrayerNotificationEnabled(prayer: PrayerType, enabled: Boolean) {
-        val key = when (prayer) {
-            PrayerType.FAJR -> Keys.NOTIFY_FAJR
-            PrayerType.DHUHR -> Keys.NOTIFY_DHUHR
-            PrayerType.ASR -> Keys.NOTIFY_ASR
-            PrayerType.MAGHRIB -> Keys.NOTIFY_MAGHRIB
-            PrayerType.ISHA -> Keys.NOTIFY_ISHA
-            PrayerType.SUNRISE -> return
-        }
+        setPrayerAlertMode(
+            prayer = prayer,
+            mode = if (enabled) PrayerAlertMode.ADHAN else PrayerAlertMode.OFF
+        )
+    }
+
+    /**
+     * يضبط تنبيه صلاة واحدة: أذان، أو تنبيه صامت، أو بلا تنبيه.
+     * يكتب في نفس مفاتيح التفضيلات التي تقرأها شاشة المواقيت والإعدادات.
+     */
+    suspend fun setPrayerAlertMode(prayer: PrayerType, mode: PrayerAlertMode) {
+        val notifyKey = notifyKeyFor(prayer) ?: return
         context.prayerPreferencesDataStore.edit { prefs ->
-            prefs[key] = enabled
+            prefs[notifyKey] = mode != PrayerAlertMode.OFF
+            val silent = (prefs[Keys.SILENT_PRAYERS] ?: "")
+                .split(',')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toMutableSet()
+            if (mode == PrayerAlertMode.SILENT_NOTIFICATION) {
+                silent.add(prayer.name)
+            } else {
+                silent.remove(prayer.name)
+            }
+            prefs[Keys.SILENT_PRAYERS] = silent.joinToString(",")
         }
+    }
+
+    private fun notifyKeyFor(prayer: PrayerType): Preferences.Key<Boolean>? = when (prayer) {
+        PrayerType.FAJR -> Keys.NOTIFY_FAJR
+        PrayerType.DHUHR -> Keys.NOTIFY_DHUHR
+        PrayerType.ASR -> Keys.NOTIFY_ASR
+        PrayerType.MAGHRIB -> Keys.NOTIFY_MAGHRIB
+        PrayerType.ISHA -> Keys.NOTIFY_ISHA
+        PrayerType.SUNRISE -> null
     }
 
     /** تعديل يدوي بالدقائق لصلاة واحدة، محصور في المدى المسموح. */
