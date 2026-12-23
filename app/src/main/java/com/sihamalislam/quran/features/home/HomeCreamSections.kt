@@ -18,12 +18,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.features.prayer.domain.model.City
 import com.sihamalislam.quran.features.prayer.domain.model.NextPrayerInfo
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerAlertMode
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerTimes
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import com.sihamalislam.quran.features.prayer.ui.components.formatRemainingDuration
@@ -263,10 +270,12 @@ private fun CityPill(name: String, palette: HomeCreamPalette, onClick: () -> Uni
 internal fun HomePrayerStrip(
     times: PrayerTimes?,
     nextPrayer: PrayerType?,
-    onOpenPrayerTimes: () -> Unit,
+    alertModeFor: (PrayerType) -> PrayerAlertMode,
+    onSelectAlertMode: (PrayerType, PrayerAlertMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = rememberHomeCreamPalette()
+    var selectedPrayer by remember { mutableStateOf<PrayerType?>(null) }
     val items: List<Pair<PrayerType, String>> = if (times != null) {
         times.orderedTimes.map { (type, time) -> type to formatTime12h(time).toArabicIndicDigits() }
     } else {
@@ -280,6 +289,7 @@ internal fun HomePrayerStrip(
     ) {
         items.forEach { (type, timeLabel) ->
             val isNext = type == nextPrayer
+            val alertMode = alertModeFor(type)
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -290,7 +300,7 @@ internal fun HomePrayerStrip(
                         color = if (isNext) palette.nextPillStroke else palette.pillStroke,
                         shape = RoundedCornerShape(12.dp)
                     )
-                    .clickable(onClick = onOpenPrayerTimes)
+                    .clickable { selectedPrayer = type }
                     .padding(vertical = 6.dp, horizontal = 2.dp)
                     .testTag("home_prayer_chip_${type.name.lowercase(Locale.US)}"),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -311,9 +321,91 @@ internal fun HomePrayerStrip(
                     color = if (isNext) palette.gold else palette.muted,
                     maxLines = 1
                 )
+                // نقطة صغيرة تبيّن أن هذه الصلاة ليست على وضع الأذان الافتراضي
+                if (alertMode != PrayerAlertMode.ADHAN) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .then(
+                                if (alertMode == PrayerAlertMode.OFF) {
+                                    Modifier.background(palette.muted.copy(alpha = 0.55f))
+                                } else {
+                                    Modifier.border(1.dp, palette.gold.copy(alpha = 0.9f), CircleShape)
+                                }
+                            )
+                    )
+                }
             }
         }
     }
+
+    val prayerForDialog = selectedPrayer
+    if (prayerForDialog != null) {
+        PrayerAlertDialog(
+            prayer = prayerForDialog,
+            currentMode = alertModeFor(prayerForDialog),
+            onSelect = { mode ->
+                onSelectAlertMode(prayerForDialog, mode)
+                selectedPrayer = null
+            },
+            onDismiss = { selectedPrayer = null }
+        )
+    }
+}
+
+/** نافذة اختيار تنبيه صلاة واحدة: أذان، تنبيه صامت، أو صامت. */
+@Composable
+private fun PrayerAlertDialog(
+    prayer: PrayerType,
+    currentMode: PrayerAlertMode,
+    onSelect: (PrayerAlertMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "تنبيه صلاة ${prayer.arabicName}",
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PrayerAlertMode.values().forEach { mode ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSelect(mode) }
+                            .padding(vertical = 2.dp, horizontal = 4.dp)
+                            .testTag("prayer_alert_mode_${mode.name.lowercase(Locale.US)}"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = mode == currentMode,
+                            onClick = { onSelect(mode) }
+                        )
+                        Text(
+                            text = mode.arabicLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = "الوضع الحالي: ${currentMode.arabicLabel}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("إغلاق") }
+        }
+    )
 }
 
 /** سطر التاريخ الميلادي والهجري، بالأرقام العربية. */
