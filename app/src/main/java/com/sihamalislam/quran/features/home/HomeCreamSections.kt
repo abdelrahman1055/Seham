@@ -367,7 +367,7 @@ internal fun HomeQuickAccessSection(
     val qiblaCaption = qiblaBearing
         ?.let { String.format(Locale.US, "%.1f°", it).toArabicIndicDigits() }
         ?: "اتجاه الكعبة"
-    val surahCaption = if (surahCount > 0) "${surahCount.toArabicIndicDigits()} سورة" else "١١٤ سورة"
+    val surahCaption = if (surahCount > 0) "$surahCount سورة".toArabicIndicDigits() else "١١٤ سورة"
 
     val actions = listOf(
         HomeQuickAction("القرآن", surahCaption, HomeQuickIcon.BOOK, "home_open_surahs_button", onOpenQuran),
