@@ -168,12 +168,22 @@ class QuranRepository(
         val token = ArabicTextNormalizer.extractSqlTokenForPreFilter(rawQuery)
         if (token.isBlank()) return@withContext emptyList()
 
-        val candidates = quranDao.searchAyahCandidates(
-            tokenA = token,
-            tokenB = token,
-            surahNumber = surahFilter,
-            juzNumber = juzFilter
-        )
+        val candidates = if (surahFilter != null) {
+            // مسار مفهرس: الفهرس (surahNumber, ayahNumber) يُستخدم فعلياً لأن السورة شرط مباشر.
+            quranDao.searchAyahCandidatesInSurah(
+                tokenA = token,
+                tokenB = token,
+                surahNumber = surahFilter,
+                juzNumber = juzFilter
+            )
+        } else {
+            quranDao.searchAyahCandidates(
+                tokenA = token,
+                tokenB = token,
+                surahNumber = null,
+                juzNumber = juzFilter
+            )
+        }
 
         candidates
             .asSequence()
