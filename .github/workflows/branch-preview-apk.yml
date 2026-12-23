@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: branch-apk-${{ github.ref }}
@@ -56,12 +56,25 @@ jobs:
 
       - name: Stage APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk seham-home-redesign.apk
-          ls -l seham-home-redesign.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "seham-home-redesign-${{ github.run_number }}.apk"
+          ls -l seham-home-redesign-*.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: seham-home-redesign-apk
-          path: seham-home-redesign.apk
+          path: seham-home-redesign-*.apk
           retention-days: 30
+
+      - name: Publish preview release with a public APK link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: home-redesign-preview
+          name: Seham home redesign preview
+          body: |
+            معاينة شاشة الرئيسية الجديدة (كريمي وذهبي).
+            Branch: seham-home-redesign
+            Commit: ${{ github.sha }}
+          files: seham-home-redesign-${{ github.run_number }}.apk
+          prerelease: true
+          make_latest: false
