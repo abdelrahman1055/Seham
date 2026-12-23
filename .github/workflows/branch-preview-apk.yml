@@ -1,0 +1,67 @@
+name: Branch preview APK
+
+on:
+  push:
+    branches: [seham-home-redesign]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branch-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle (with build cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -u
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
+          export PATH="$SDK/cmdline-tools/latest/bin:$SDK/cmdline-tools/16.0/bin:$SDK/platform-tools:$PATH"
+          echo "SDK=$SDK"
+          java -version
+          yes 2>/dev/null | sdkmanager --install "platform-tools" "platforms;android-36.1" "build-tools;36.1.0" > /tmp/sdk-install.log 2>&1 || true
+          tail -n 20 /tmp/sdk-install.log
+          if ! ls -d "$SDK"/platforms/android-36* > /dev/null 2>&1; then
+            echo "::error::Android platform 36.1 did not install"
+            exit 1
+          fi
+
+      - name: Build debug APK
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug :app:compileDebugUnitTestKotlin --no-daemon --stacktrace
+
+      - name: Stage APK
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk seham-home-redesign.apk
+          ls -l seham-home-redesign.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: seham-home-redesign-apk
+          path: seham-home-redesign.apk
+          retention-days: 30
