@@ -82,6 +82,7 @@ import com.sihamalislam.quran.core.domain.model.QuranIntegrityState
 import com.sihamalislam.quran.core.domain.model.ReadingThemeMode
 import com.sihamalislam.quran.core.domain.model.RecentReadingPosition
 import com.sihamalislam.quran.features.prayer.domain.model.NextPrayerInfo
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerAlertMode
 import com.sihamalislam.quran.features.prayer.ui.PrayerTimesViewModel
 import com.sihamalislam.quran.features.prayer.ui.components.formatTime12h
 
@@ -308,7 +309,13 @@ private fun HomeSuccessContent(
                     HomePrayerStrip(
                         times = prayerUiState?.todayTimes,
                         nextPrayer = prayerUiState?.nextPrayerInfo?.nextPrayer,
-                        onOpenPrayerTimes = onOpenPrayerTimes
+                        alertModeFor = { prayer ->
+                            prayerUiState?.prayerPreferences?.alertModeFor(prayer)
+                                ?: PrayerAlertMode.ADHAN
+                        },
+                        onSelectAlertMode = { prayer, mode ->
+                            prayerViewModel?.setPrayerAlertMode(prayer, mode)
+                        }
                     )
                 }
 
