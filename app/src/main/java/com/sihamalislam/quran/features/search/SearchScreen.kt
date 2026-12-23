@@ -1,5 +1,6 @@
 package com.sihamalislam.quran.features.search
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,7 +30,6 @@ import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -57,9 +58,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sihamalislam.quran.core.design.components.QuranIntegrityHaltedScreen
 import com.sihamalislam.quran.core.design.components.RubElHizbBadge
+import com.sihamalislam.quran.core.design.components.SearchResultsSkeleton
 import com.sihamalislam.quran.core.design.components.formatAyahMarker
 import com.sihamalislam.quran.core.design.theme.AmiriQuranFontFamily
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
+import com.sihamalislam.quran.core.design.util.LoadMoreRow
+import com.sihamalislam.quran.core.design.util.rememberPagedWindow
 import com.sihamalislam.quran.core.domain.model.QuranIntegrityState
 import com.sihamalislam.quran.core.domain.model.QuranSearchResult
 
@@ -75,9 +79,13 @@ fun SearchScreen(
 
     when (val integrity = state.integrityState) {
         is QuranIntegrityState.Loading -> {
-            Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            SearchResultsSkeleton(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(top = 16.dp)
+                    .testTag("search_loading_skeleton")
+            )
         }
         is QuranIntegrityState.Failed -> {
             QuranIntegrityHaltedScreen(
@@ -115,6 +123,7 @@ private fun SearchScreenContent(
 ) {
     var showSurahFilterSheet by remember { mutableStateOf(false) }
     var showJuzFilterSheet by remember { mutableStateOf(false) }
+    val resultsListState = rememberLazyListState()
     val selectedSurahName = remember(state.selectedSurahNumber, state.surahs) {
         state.surahs.firstOrNull { it.number == state.selectedSurahNumber }?.nameArabic
     }
@@ -259,14 +268,13 @@ private fun SearchScreenContent(
                     }
 
                     is SearchResultState.Loading -> {
-                        Box(
+                        SearchResultsSkeleton(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
+                                .weight(1f)
+                                .testTag("search_results_loading_skeleton"),
+                            showHeader = false
+                        )
                     }
 
                     is SearchResultState.Empty -> {
@@ -304,6 +312,10 @@ private fun SearchScreenContent(
                         } else {
                             MaterialTheme.colorScheme.primary
                         }
+                        val resultsWindow = rememberPagedWindow(
+                            totalCount = resultState.results.size,
+                            listState = resultsListState
+                        )
                         Text(
                             text = "عدد النتائج: ${resultState.results.size} (مرتبة حسب المصحف)",
                             style = MaterialTheme.typography.labelLarge,
@@ -312,6 +324,7 @@ private fun SearchScreenContent(
                         )
 
                         LazyColumn(
+                            state = resultsListState,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
@@ -319,7 +332,7 @@ private fun SearchScreenContent(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(
-                                items = resultState.results,
+                                items = resultState.results.take(resultsWindow.visibleCount),
                                 key = { it.ayah.globalIndex }
                             ) { item ->
                                 SearchResultCard(
@@ -331,6 +344,14 @@ private fun SearchScreenContent(
                                         )
                                     }
                                 )
+                            }
+                            if (resultsWindow.hasMore) {
+                                item(key = "search_load_more") {
+                                    LoadMoreRow(
+                                        hasMore = true,
+                                        onLoadMore = { resultsWindow.loadMore() }
+                                    )
+                                }
                             }
                         }
                     }
