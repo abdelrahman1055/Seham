@@ -44,6 +44,7 @@ import com.sihamalislam.quran.app.di.AppContainer
 import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
 import com.sihamalislam.quran.core.design.i18n.stringsFor
 import com.sihamalislam.quran.core.design.theme.SihamTheme
+import com.sihamalislam.quran.core.design.theme.rememberEffectiveThemeMode
 import com.sihamalislam.quran.core.domain.model.AppLanguage
 import com.sihamalislam.quran.core.domain.model.ReadingPreferences
 import com.sihamalislam.quran.features.audio.AudioScreen
@@ -53,6 +54,7 @@ import com.sihamalislam.quran.features.home.HomeViewModel
 import com.sihamalislam.quran.features.home.SurahsScreen
 import com.sihamalislam.quran.features.memorization.MemorizationScreen
 import com.sihamalislam.quran.features.memorization.MemorizationViewModel
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerPreferences
 import com.sihamalislam.quran.features.quran.ModernReaderScreen
 import com.sihamalislam.quran.features.quran.ModernReaderViewModel
 import com.sihamalislam.quran.features.search.SearchScreen
@@ -75,6 +77,9 @@ fun SihamAlIslamRoot(
 ) {
     val preferences by appContainer.preferencesRepository.preferences
         .collectAsStateWithLifecycle(initialValue = ReadingPreferences())
+    // تفضيلات الصلاة تُقرأ هنا لأن الوضع الليلي التلقائي يعتمد على مواقيت المغرب والفجر.
+    val prayerPreferences by appContainer.prayerPreferencesRepository.preferences
+        .collectAsStateWithLifecycle(initialValue = PrayerPreferences())
     val appStrings = stringsFor(preferences.appLanguage)
     val layoutDirection = if (preferences.appLanguage == AppLanguage.ENGLISH) {
         LayoutDirection.Ltr
@@ -111,7 +116,14 @@ fun SihamAlIslamRoot(
         LocalLayoutDirection provides layoutDirection,
         LocalAppStrings provides appStrings
     ) {
-        SihamTheme(themeMode = preferences.themeMode) {
+        // المظهر الفعّال: الوضع التلقائي بين المغرب والفجر إن كان مفعّلاً والمظهر على «النظام»،
+        // وإلا يبقى اختيار المستخدم اليدوي كما هو.
+        SihamTheme(
+            themeMode = rememberEffectiveThemeMode(
+                themeMode = preferences.themeMode,
+                prayerPreferences = prayerPreferences
+            )
+        ) {
             Scaffold(
                 modifier = modifier.fillMaxSize(),
                 contentWindowInsets = if (showBottomBar) WindowInsets.safeDrawing else WindowInsets(0, 0, 0, 0),
