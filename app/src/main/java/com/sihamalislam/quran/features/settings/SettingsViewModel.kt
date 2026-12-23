@@ -68,6 +68,22 @@ class SettingsViewModel(
         }
     }
 
+    /** تعديل التاريخ الهجري المعروض: -1 متأخر يوم، 0 بدون تعديل، +1 متقدم يوم. */
+    fun setHijriOffset(offset: Int) {
+        val repo = prayerPreferencesRepository ?: return
+        viewModelScope.launch {
+            repo.setHijriOffset(offset.coerceIn(-1, 1))
+        }
+    }
+
+    /** تشغيل أو إيقاف الوضع الليلي التلقائي بين المغرب والفجر. */
+    fun setAutoNightMode(enabled: Boolean) {
+        val repo = prayerPreferencesRepository ?: return
+        viewModelScope.launch {
+            repo.setAutoNightMode(enabled)
+        }
+    }
+
     fun setFontSizePreset(preset: ReadingFontSizePreset) {
         viewModelScope.launch {
             preferencesRepository.setFontSizePreset(preset)
