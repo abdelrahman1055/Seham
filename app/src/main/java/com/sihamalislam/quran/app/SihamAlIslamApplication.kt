@@ -3,6 +3,7 @@ package com.sihamalislam.quran.app
 import android.app.Application
 import com.sihamalislam.quran.app.di.AppContainer
 import com.sihamalislam.quran.features.prayer.notification.PrayerNotificationScheduler
+import com.sihamalislam.quran.features.widget.NextPrayerWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +21,9 @@ class SihamAlIslamApplication : Application() {
         appScope.launch {
             runCatching {
                 PrayerNotificationScheduler.rescheduleFromPreferences(this@SihamAlIslamApplication)
+            }
+            runCatching {
+                NextPrayerWidgetProvider.refresh(this@SihamAlIslamApplication)
             }
         }
     }
