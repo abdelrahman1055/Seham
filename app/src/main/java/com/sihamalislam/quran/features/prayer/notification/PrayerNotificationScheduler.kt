@@ -34,6 +34,7 @@ data class ScheduledPrayerAlarm(
 object PrayerNotificationScheduler {
 
     const val CHANNEL_ID = "siham_prayer_adhan_notifications"
+    const val SILENT_CHANNEL_ID = "siham_prayer_silent_notifications"
     const val DAILY_RESCHEDULE_WORK_NAME = "siham_prayer_daily_reschedule"
 
     const val EXTRA_PRAYER_TYPE = "extra_prayer_type"
@@ -52,6 +53,24 @@ object PrayerNotificationScheduler {
             ).apply {
                 description = "تنبيهات دخول أوقات الصلوات الخمس حسب المدينة وطريقة الحساب"
                 enableVibration(true)
+            }
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    /** قناة تنبيه صامتة لمن اختار «تنبيه صامت» لصلاة معيّنة. */
+    fun ensureSilentChannel(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        if (manager.getNotificationChannel(SILENT_CHANNEL_ID) == null) {
+            val channel = NotificationChannel(
+                SILENT_CHANNEL_ID,
+                "تنبيهات المواقيت الصامتة",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "تنبيهات دخول وقت الصلاة بلا صوت للصلوات التي اخترت لها تنبيهاً صامتاً"
+                setSound(null, null)
+                enableVibration(false)
             }
             manager.createNotificationChannel(channel)
         }
