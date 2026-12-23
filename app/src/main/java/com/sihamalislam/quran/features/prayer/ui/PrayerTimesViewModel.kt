@@ -21,6 +21,7 @@ import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
 import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
 import com.sihamalislam.quran.features.prayer.domain.model.City
 import com.sihamalislam.quran.features.prayer.domain.model.NextPrayerInfo
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerAlertMode
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerPreferences
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerTimes
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
@@ -191,6 +192,14 @@ class PrayerTimesViewModel(
     fun setPrayerNotificationEnabled(prayer: PrayerType, enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setPrayerNotificationEnabled(prayer, enabled)
+            rescheduleAlarmsIfContextAvailable()
+        }
+    }
+
+    /** يضبط تنبيه صلاة واحدة من صف المواقيت: أذان، تنبيه صامت، أو صامت. */
+    fun setPrayerAlertMode(prayer: PrayerType, mode: PrayerAlertMode) {
+        viewModelScope.launch {
+            preferencesRepository.setPrayerAlertMode(prayer, mode)
             rescheduleAlarmsIfContextAvailable()
         }
     }
