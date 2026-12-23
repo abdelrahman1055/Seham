@@ -3,6 +3,7 @@ package com.sihamalislam.quran.features.settings
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.foundation.clickable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -24,15 +25,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -40,9 +44,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -53,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -211,6 +218,143 @@ fun SettingsScreen(
                                     label = { Text(strings.themeModeLabel(mode)) }
                                 )
                             }
+                        }
+                    }
+                }
+
+                // Hijri date offset + automatic night mode
+                item {
+                    var showHijriDialog by remember { mutableStateOf(false) }
+                    val hijriStateLabel = when {
+                        prayerPrefs.hijriDayOffset > 0 -> strings.hijriOneDayAhead
+                        prayerPrefs.hijriDayOffset < 0 -> strings.hijriOneDayBehind
+                        else -> strings.hijriOffsetNone
+                    }
+                    SettingsCard(
+                        icon = Icons.Rounded.NightsStay,
+                        title = strings.hijriAndNightSection,
+                        accentColor = accentColor,
+                        modifier = Modifier.testTag("settings_hijri_night_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { showHijriDialog = true }
+                                .testTag("settings_hijri_offset_row"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CalendarMonth,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = strings.hijriDateRowLabel,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = strings.hijriDateRowSubtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Text(
+                                text = hijriStateLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = accentColor,
+                                modifier = Modifier.testTag("settings_hijri_offset_value")
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp)
+                            ) {
+                                Text(
+                                    text = strings.autoNightModeTitle,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = strings.autoNightModeSubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = prayerPrefs.autoNightMode,
+                                onCheckedChange = { checked -> viewModel.setAutoNightMode(checked) },
+                                modifier = Modifier.testTag("settings_auto_night_mode_switch")
+                            )
+                        }
+
+                        if (showHijriDialog) {
+                            AlertDialog(
+                                onDismissRequest = { showHijriDialog = false },
+                                title = { Text(strings.hijriDateDialogTitle) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        listOf(1, 0, -1).forEach { offset ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable {
+                                                        viewModel.setHijriOffset(offset)
+                                                        showHijriDialog = false
+                                                    }
+                                                    .testTag("settings_hijri_option_$offset"),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = when {
+                                                        offset > 0 -> strings.hijriOneDayAhead
+                                                        offset < 0 -> strings.hijriOneDayBehind
+                                                        else -> strings.hijriOffsetNone
+                                                    },
+                                                    style = MaterialTheme.typography.bodyLarge
+                                                )
+                                                RadioButton(
+                                                    selected = prayerPrefs.hijriDayOffset == offset,
+                                                    onClick = {
+                                                        viewModel.setHijriOffset(offset)
+                                                        showHijriDialog = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = { showHijriDialog = false }) {
+                                        Text(strings.doneButton)
+                                    }
+                                }
+                            )
                         }
                     }
                 }
