@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sihamalislam.quran.core.design.components.AudioSkeleton
 import com.sihamalislam.quran.core.design.components.QuranIntegrityHaltedScreen
 import com.sihamalislam.quran.core.design.components.RubElHizbBadge
 import com.sihamalislam.quran.core.design.components.formatAyahMarker
@@ -102,9 +103,9 @@ fun AudioScreen(
 
     when (val integrity = state.integrityState) {
         is QuranIntegrityState.Loading -> {
-            Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            AudioSkeleton(
+                modifier = modifier.testTag("audio_loading_skeleton")
+            )
         }
         is QuranIntegrityState.Failed -> {
             QuranIntegrityHaltedScreen(
