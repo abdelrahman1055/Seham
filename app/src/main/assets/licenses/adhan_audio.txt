@@ -1,0 +1,35 @@
+تسجيلات الأذان المضمّنة في التطبيق ومصادرها وتراخيصها
+=====================================================
+
+كل التسجيلات من ويكيميديا كومنز (Wikimedia Commons) بتراخيص تسمح بإعادة التوزيع
+داخل تطبيق مجاني، مع ذكر المصدر والمؤلف. تم إعادة ترميز الصوت إلى OGG أحادي
+القناة وتوحيد مستوى الصوت فقط، من غير أي تعديل على المحتوى.
+
+1) adhan_haram.ogg
+   الاسم على كومنز: File:Maghrib Adhan at the Masjid al Haram, Mecca - 25 Feb, 2012.webm
+   الصفحة: https://commons.wikimedia.org/wiki/File:Maghrib_Adhan_at_the_Masjid_al_Haram,_Mecca_-_25_Feb,_2012.webm
+   المؤلف: 3omar Faruq
+   الترخيص: CC BY 3.0 (Creative Commons Attribution 3.0)
+   نص الترخيص: https://creativecommons.org/licenses/by/3.0/
+   تعديل: اقتصاص من الثانية 112 إلى 292، تحويل إلى OGG أحادي، توحيد مستوى الصوت.
+
+2) adhan_mecca.ogg
+   الاسم على كومنز: File:Adhan, Great Mosque of Mecca - Jan 21, 2013.webm
+   الصفحة: https://commons.wikimedia.org/wiki/File:Adhan,_Great_Mosque_of_Mecca_-_Jan_21,_2013.webm
+   المؤلف: Seyfula Islam
+   الترخيص: CC BY 3.0 (Creative Commons Attribution 3.0)
+   نص الترخيص: https://creativecommons.org/licenses/by/3.0/
+   تعديل: تحويل إلى OGG أحادي، توحيد مستوى الصوت.
+
+3) adhan_ramadan.ogg
+   الاسم على كومنز: File:Athan during Ramadan 2.wav
+   الصفحة: https://commons.wikimedia.org/wiki/File:Athan_during_Ramadan_2.wav
+   المؤلف: daSupremo
+   الترخيص: CC BY-SA 4.0 (Creative Commons Attribution-ShareAlike 4.0)
+   نص الترخيص: https://creativecommons.org/licenses/by-sa/4.0/
+   تعديل: تحويل إلى OGG أحادي، توحيد مستوى الصوت.
+   ملاحظة: العمل الأصلي بترخيص المشاركة بالمثل، والتسجيل هنا مستخدم كما هو مع
+   الإشارة إلى المصدر والترخيص.
+
+ملاحظة: لم يُستخدم تسجيل "Call to prayer by Sabah Fakhry" الموجود على كومنز
+بترخيص Public domain، لأن وسم الملكية العامة على تسجيل من 1985 غير موثوق.

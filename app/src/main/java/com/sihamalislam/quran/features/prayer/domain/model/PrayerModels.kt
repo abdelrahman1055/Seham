@@ -139,7 +139,11 @@ data class PrayerPreferences(
     val notifyMaghrib: Boolean = true,
     val notifyIsha: Boolean = true,
     /** أسماء الصلوات التي تُنبَّه بصمت (تنبيه بلا صوت) بدلاً من الأذان. */
-    val silentPrayers: Set<String> = emptySet()
+    val silentPrayers: Set<String> = emptySet(),
+    val offsets: PrayerOffsets = PrayerOffsets(),
+    val adhanSoundId: String = "mecca",
+    val customAdhanFileName: String? = null,
+    val customAdhanDisplayName: String? = null
 ) {
     fun isNotificationEnabledFor(prayer: PrayerType): Boolean {
         if (!notificationsEnabled) return false

@@ -36,6 +36,15 @@ object QiblaCalculator {
      * Returns a value between -180 and +180 degrees.
      * Negative means Qibla is to the left/counter-clockwise, positive means to the right.
      */
+    /**
+     * يحوّل اتجاه البوصلة (شمال مغناطيسي) إلى شمال حقيقي بإضافة الانحراف المغناطيسي،
+     * لأن درجة القبلة محسوبة عن الشمال الحقيقي.
+     */
+    fun applyDeclination(magneticHeading: Double, declinationDegrees: Double): Double {
+        val value = (magneticHeading + declinationDegrees) % 360.0
+        return if (value < 0) value + 360.0 else value
+    }
+
     fun calculateDeviation(qiblaBearing: Double, currentHeading: Double): Double {
         var diff = (qiblaBearing - currentHeading + 360.0) % 360.0
         if (diff > 180.0) {

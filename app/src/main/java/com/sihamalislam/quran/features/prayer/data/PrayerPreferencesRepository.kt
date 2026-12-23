@@ -13,6 +13,7 @@ import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
 import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerAlertMode
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerPreferences
+import com.sihamalislam.quran.features.prayer.domain.model.PrayerOffsets
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -43,6 +44,14 @@ class PrayerPreferencesRepository(private val context: Context) {
         val NOTIFY_MAGHRIB = booleanPreferencesKey("prayer_notify_maghrib")
         val NOTIFY_ISHA = booleanPreferencesKey("prayer_notify_isha")
         val SILENT_PRAYERS = stringPreferencesKey("prayer_silent_prayers")
+        val OFFSET_FAJR = intPreferencesKey("prayer_offset_fajr")
+        val OFFSET_DHUHR = intPreferencesKey("prayer_offset_dhuhr")
+        val OFFSET_ASR = intPreferencesKey("prayer_offset_asr")
+        val OFFSET_MAGHRIB = intPreferencesKey("prayer_offset_maghrib")
+        val OFFSET_ISHA = intPreferencesKey("prayer_offset_isha")
+        val ADHAN_SOUND_ID = stringPreferencesKey("adhan_sound_id")
+        val CUSTOM_ADHAN_FILE = stringPreferencesKey("custom_adhan_file")
+        val CUSTOM_ADHAN_NAME = stringPreferencesKey("custom_adhan_name")
     }
 
     val preferences: Flow<PrayerPreferences> = context.prayerPreferencesDataStore.data.map { prefs ->
@@ -70,7 +79,17 @@ class PrayerPreferencesRepository(private val context: Context) {
                 .split(',')
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
-                .toSet()
+                .toSet(),
+            offsets = PrayerOffsets(
+                fajr = PrayerOffsets.clamp(prefs[Keys.OFFSET_FAJR] ?: 0),
+                dhuhr = PrayerOffsets.clamp(prefs[Keys.OFFSET_DHUHR] ?: 0),
+                asr = PrayerOffsets.clamp(prefs[Keys.OFFSET_ASR] ?: 0),
+                maghrib = PrayerOffsets.clamp(prefs[Keys.OFFSET_MAGHRIB] ?: 0),
+                isha = PrayerOffsets.clamp(prefs[Keys.OFFSET_ISHA] ?: 0)
+            ),
+            adhanSoundId = prefs[Keys.ADHAN_SOUND_ID] ?: "mecca",
+            customAdhanFileName = prefs[Keys.CUSTOM_ADHAN_FILE],
+            customAdhanDisplayName = prefs[Keys.CUSTOM_ADHAN_NAME]
         )
     }
 
@@ -162,6 +181,56 @@ class PrayerPreferencesRepository(private val context: Context) {
         PrayerType.MAGHRIB -> Keys.NOTIFY_MAGHRIB
         PrayerType.ISHA -> Keys.NOTIFY_ISHA
         PrayerType.SUNRISE -> null
+    }
+
+    /** تعديل يدوي بالدقائق لصلاة واحدة، محصور في المدى المسموح. */
+    suspend fun setPrayerOffset(prayer: PrayerType, minutes: Int) {
+        val key = when (prayer) {
+            PrayerType.FAJR -> Keys.OFFSET_FAJR
+            PrayerType.DHUHR -> Keys.OFFSET_DHUHR
+            PrayerType.ASR -> Keys.OFFSET_ASR
+            PrayerType.MAGHRIB -> Keys.OFFSET_MAGHRIB
+            PrayerType.ISHA -> Keys.OFFSET_ISHA
+            PrayerType.SUNRISE -> return
+        }
+        val value = PrayerOffsets.clamp(minutes)
+        context.prayerPreferencesDataStore.edit { prefs ->
+            prefs[key] = value
+        }
+    }
+
+    suspend fun resetPrayerOffsets() {
+        context.prayerPreferencesDataStore.edit { prefs ->
+            prefs.remove(Keys.OFFSET_FAJR)
+            prefs.remove(Keys.OFFSET_DHUHR)
+            prefs.remove(Keys.OFFSET_ASR)
+            prefs.remove(Keys.OFFSET_MAGHRIB)
+            prefs.remove(Keys.OFFSET_ISHA)
+        }
+    }
+
+    /** يحفظ اسم ملف الأذان اللي اختاره المستخدم من جهازه مع اسمه المعروض. */
+    suspend fun setCustomAdhan(fileName: String, displayName: String) {
+        context.prayerPreferencesDataStore.edit { prefs ->
+            prefs[Keys.CUSTOM_ADHAN_FILE] = fileName
+            prefs[Keys.CUSTOM_ADHAN_NAME] = displayName
+        }
+    }
+
+    suspend fun clearCustomAdhan() {
+        context.prayerPreferencesDataStore.edit { prefs ->
+            prefs.remove(Keys.CUSTOM_ADHAN_FILE)
+            prefs.remove(Keys.CUSTOM_ADHAN_NAME)
+            if (prefs[Keys.ADHAN_SOUND_ID] == "custom") {
+                prefs[Keys.ADHAN_SOUND_ID] = "mecca"
+            }
+        }
+    }
+
+    suspend fun setAdhanSoundId(soundId: String) {
+        context.prayerPreferencesDataStore.edit { prefs ->
+            prefs[Keys.ADHAN_SOUND_ID] = soundId
+        }
     }
 
     private companion object {

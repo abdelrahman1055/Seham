@@ -173,6 +173,17 @@ fun QiblaScreen(
                                 color = extended.goldAccent,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            val declinationText = String.format(Locale.US, "%+.1f°", state.declinationDegrees)
+                            Text(
+                                text = if (strings.isEnglish) {
+                                    "Magnetic declination corrected: $declinationText"
+                                } else {
+                                    "تصحيح الانحراف المغناطيسي: $declinationText"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("qibla_declination_text")
+                            )
                         }
                     }
 

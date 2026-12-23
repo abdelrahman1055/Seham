@@ -17,6 +17,11 @@ import androidx.lifecycle.viewModelScope
 import com.sihamalislam.quran.features.prayer.data.EgyptianCitiesCatalog
 import com.sihamalislam.quran.features.prayer.data.PrayerPreferencesRepository
 import com.sihamalislam.quran.features.prayer.domain.calculator.PrayerTimeCalculator
+import android.media.MediaPlayer
+import android.net.Uri
+import com.sihamalislam.quran.features.prayer.adhan.AdhanSound
+import com.sihamalislam.quran.features.prayer.adhan.CustomAdhanStore
+import com.sihamalislam.quran.features.prayer.alarm.ExactAlarmPermission
 import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
 import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
 import com.sihamalislam.quran.features.prayer.domain.model.City
@@ -29,6 +34,7 @@ import com.sihamalislam.quran.features.prayer.notification.PrayerNotificationSch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +62,9 @@ data class PrayerTimesUiState(
     val asrMethod: AsrJuristicMethod = AsrJuristicMethod.STANDARD,
     val hijriOffset: Int = 0,
     val prayerPreferences: PrayerPreferences = PrayerPreferences(),
-    val allCities: List<City> = EgyptianCitiesCatalog.cities
+    val allCities: List<City> = EgyptianCitiesCatalog.cities,
+    val canScheduleExactAlarms: Boolean = true,
+    val adhanMessage: String? = null
 )
 
 class PrayerTimesViewModel(
@@ -68,8 +76,11 @@ class PrayerTimesViewModel(
     val uiState: StateFlow<PrayerTimesUiState> = _uiState.asStateFlow()
 
     private var latestPrefs = PrayerPreferences()
+    private var previewPlayer: MediaPlayer? = null
+    private var previewJob: Job? = null
 
     init {
+        refreshExactAlarmState()
         viewModelScope.launch {
             preferencesRepository.preferences.collectLatest { prefs ->
                 latestPrefs = prefs
@@ -110,7 +121,8 @@ class PrayerTimesViewModel(
             timeZoneId = city.timeZoneId,
             calculationMethod = latestPrefs.calculationMethod,
             asrMethod = latestPrefs.asrJuristicMethod,
-            hijriDayOffset = latestPrefs.hijriDayOffset
+            hijriDayOffset = latestPrefs.hijriDayOffset,
+            offsets = latestPrefs.offsets
         )
 
         val tomorrowTimes = PrayerTimeCalculator.calculate(
@@ -120,7 +132,8 @@ class PrayerTimesViewModel(
             timeZoneId = city.timeZoneId,
             calculationMethod = latestPrefs.calculationMethod,
             asrMethod = latestPrefs.asrJuristicMethod,
-            hijriDayOffset = latestPrefs.hijriDayOffset
+            hijriDayOffset = latestPrefs.hijriDayOffset,
+            offsets = latestPrefs.offsets
         )
 
         val nextInfo = PrayerTimeCalculator.getNextPrayerInfo(
@@ -180,6 +193,126 @@ class PrayerTimesViewModel(
             preferencesRepository.setHijriOffset(offset)
             rescheduleAlarmsIfContextAvailable()
         }
+    }
+
+    /** تعديل يدوي بالدقائق لصلاة واحدة، ثم إعادة جدولة التنبيهات. */
+    fun setPrayerOffset(prayer: PrayerType, minutes: Int) {
+        viewModelScope.launch {
+            preferencesRepository.setPrayerOffset(prayer, minutes)
+            rescheduleAlarmsIfContextAvailable()
+        }
+    }
+
+    fun resetPrayerOffsets() {
+        viewModelScope.launch {
+            preferencesRepository.resetPrayerOffsets()
+            rescheduleAlarmsIfContextAvailable()
+        }
+    }
+
+    fun setAdhanSound(sound: AdhanSound) {
+        stopAdhanPreview()
+        if (sound.isCustom && latestPrefs.customAdhanFileName.isNullOrBlank()) {
+            _uiState.value = _uiState.value.copy(
+                adhanMessage = "اختار ملف من جهازك الأول."
+            )
+            return
+        }
+        _uiState.value = _uiState.value.copy(adhanMessage = null)
+        viewModelScope.launch {
+            preferencesRepository.setAdhanSoundId(sound.id)
+            rescheduleAlarmsIfContextAvailable()
+        }
+    }
+
+    /** ينسخ ملف صوتي اختاره المستخدم داخل مساحة التطبيق ويستخدمه كأذان. */
+    fun importCustomAdhan(uri: Uri) {
+        val context = appContext ?: return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(adhanMessage = "بنسخ الملف...")
+            CustomAdhanStore(context).import(uri)
+                .onSuccess { imported ->
+                    preferencesRepository.setCustomAdhan(imported.fileName, imported.displayName)
+                    preferencesRepository.setAdhanSoundId(AdhanSound.CUSTOM.id)
+                    _uiState.value = _uiState.value.copy(
+                        adhanMessage = "تم. الأذان بقى من جهازك: ${imported.displayName}"
+                    )
+                    rescheduleAlarmsIfContextAvailable()
+                }
+                .onFailure { error ->
+                    _uiState.value = _uiState.value.copy(
+                        adhanMessage = error.message ?: "مش قادر أستخدم الملف ده."
+                    )
+                }
+        }
+    }
+
+    fun clearCustomAdhan() {
+        stopAdhanPreview()
+        val context = appContext ?: return
+        viewModelScope.launch {
+            CustomAdhanStore(context).deleteAll()
+            preferencesRepository.clearCustomAdhan()
+            _uiState.value = _uiState.value.copy(adhanMessage = null)
+            rescheduleAlarmsIfContextAvailable()
+        }
+    }
+
+    /** إعادة جدولة التنبيهات بعد تغيير الإذن أو التعديلات. */
+    fun reschedulePrayerAlarms() {
+        viewModelScope.launch { rescheduleAlarmsIfContextAvailable() }
+    }
+
+    /** تحديث حالة إذن المنبه الدقيق، يُنادى عند العودة من شاشة النظام. */
+    fun refreshExactAlarmState() {
+        val context = appContext ?: return
+        _uiState.value = _uiState.value.copy(
+            canScheduleExactAlarms = ExactAlarmPermission.canScheduleExactAlarms(context)
+        )
+    }
+
+    /** يسمع المستخدم التسجيل قبل ما يختاره، ويتوقف تلقائيًا بعد ٢٠ ثانية. */
+    fun previewAdhan(sound: AdhanSound) {
+        stopAdhanPreview()
+        val context = appContext ?: return
+        val player = when {
+            sound.isCustom -> {
+                val path = CustomAdhanStore.absolutePath(context, latestPrefs.customAdhanFileName)
+                if (path == null) {
+                    _uiState.value = _uiState.value.copy(
+                        adhanMessage = "الملف اللي اخترته مش موجود، اختار واحد تاني."
+                    )
+                    return
+                }
+                runCatching {
+                    MediaPlayer().apply {
+                        setDataSource(path)
+                        prepare()
+                    }
+                }.getOrNull()
+            }
+            sound.hasAudio -> runCatching { MediaPlayer.create(context, sound.rawResId) }.getOrNull()
+            else -> null
+        } ?: return
+        previewPlayer = player
+        player.setOnCompletionListener { stopAdhanPreview() }
+        runCatching { player.start() }
+        previewJob = viewModelScope.launch {
+            delay(20_000L)
+            stopAdhanPreview()
+        }
+    }
+
+    fun stopAdhanPreview() {
+        previewJob?.cancel()
+        previewJob = null
+        runCatching {
+            previewPlayer?.let { player ->
+                if (player.isPlaying) player.stop()
+                player.release()
+            }
+        }
+        previewPlayer = null
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
@@ -429,6 +562,11 @@ class PrayerTimesViewModel(
             ?: address?.adminArea
             ?: address?.countryName
         return name?.takeIf { it.isNotBlank() } ?: fallback
+    }
+
+    override fun onCleared() {
+        stopAdhanPreview()
+        super.onCleared()
     }
 
     class Factory(

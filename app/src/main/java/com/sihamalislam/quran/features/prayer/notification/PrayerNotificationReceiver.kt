@@ -10,7 +10,9 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.example.MainActivity
+import com.sihamalislam.quran.features.prayer.adhan.AdhanAlarmActivity
+import com.sihamalislam.quran.features.prayer.adhan.AdhanPlaybackService
+import com.sihamalislam.quran.features.prayer.adhan.AdhanSound
 import com.sihamalislam.quran.features.prayer.data.PrayerPreferencesRepository
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerAlertMode
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
@@ -19,6 +21,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/**
+ * ينفّذ تنبيه الصلاة عند دخول وقتها.
+ *
+ * وضع كل صلاة محفوظ في التفضيلات: «أذان» يشغّل التسجيل المختار عبر [AdhanPlaybackService]
+ * مع إشعار ملء الشاشة، و«تنبيه صامت» يُظهر إشعاراً هادئاً بلا صوت ولا شاشة،
+ * و«صامت» لا يُظهر شيئاً.
+ */
 class PrayerNotificationReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -29,6 +38,11 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             ?: prayerType.arabicName
         val formattedTime = intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_FORMATTED_TIME).orEmpty()
         val cityName = intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_CITY_NAME).orEmpty()
+        val sound = AdhanSound.fromId(
+            intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_ADHAN_SOUND_ID)
+        )
+        val customFilePath = intent?.getStringExtra(PrayerNotificationScheduler.EXTRA_ADHAN_FILE_PATH)
+            ?.takeIf { java.io.File(it).exists() }
 
         // Schedule tomorrow's occurrence of this prayer (and keep all 5 up to date)
         val pendingResult = goAsync()
@@ -37,14 +51,21 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
                 val preferences = PrayerPreferencesRepository(appContext).preferences.first()
                 val mode = preferences.alertModeFor(prayerType)
                 if (preferences.notificationsEnabled && mode != PrayerAlertMode.OFF) {
+                    val silent = mode == PrayerAlertMode.SILENT_NOTIFICATION
                     showPrayerNotification(
                         context = appContext,
-                        prayerType = prayerType,
                         prayerName = prayerName,
                         formattedTime = formattedTime,
                         cityName = cityName,
-                        silent = mode == PrayerAlertMode.SILENT_NOTIFICATION
+                        silent = silent
                     )
+                    if (!silent) {
+                        if (customFilePath != null) {
+                            AdhanPlaybackService.play(appContext, prayerName, sound, customFilePath)
+                        } else if (sound.hasAudio) {
+                            AdhanPlaybackService.play(appContext, prayerName, sound)
+                        }
+                    }
                 }
                 PrayerNotificationScheduler.rescheduleFromPreferences(appContext)
             } finally {
@@ -55,7 +76,6 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
 
     private fun showPrayerNotification(
         context: Context,
-        prayerType: PrayerType,
         prayerName: String,
         formattedTime: String,
         cityName: String,
@@ -69,7 +89,7 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             if (!granted) return
         }
 
-        if (silent) {
+        val channelId = if (silent) {
             PrayerNotificationScheduler.ensureSilentChannel(context)
         } else {
             PrayerNotificationScheduler.ensureNotificationChannel(context)
@@ -89,36 +109,37 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
             }
         }
 
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val contentIntent = PendingIntent.getActivity(
+        val fullScreenIntent = PendingIntent.getActivity(
             context,
-            NOTIFICATION_ID_BASE + prayerType.ordinal,
-            launchIntent,
+            NOTIFICATION_ID_BASE + 100,
+            AdhanAlarmActivity.intent(context, prayerName, formattedTime, cityName),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val channelId = if (silent) {
-            PrayerNotificationScheduler.SILENT_CHANNEL_ID
-        } else {
-            PrayerNotificationScheduler.CHANNEL_ID
-        }
-        val notification = NotificationCompat.Builder(context, channelId)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(if (silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
-            .setCategory(if (silent) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
-            .setSilent(silent)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
-            .setContentIntent(contentIntent)
-            .build()
+            .setContentIntent(fullScreenIntent)
+
+        if (silent) {
+            builder
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setSilent(true)
+        } else {
+            builder
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setFullScreenIntent(fullScreenIntent, true)
+        }
 
         runCatching {
             NotificationManagerCompat.from(context)
-                .notify(NOTIFICATION_ID_BASE + prayerType.ordinal, notification)
+                .notify(NOTIFICATION_ID_BASE, builder.build())
         }
     }
 

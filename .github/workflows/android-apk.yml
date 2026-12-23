@@ -2,7 +2,7 @@ name: Build and publish APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, seham-prayer-qibla]
   workflow_dispatch:
 
 permissions:
@@ -46,6 +46,43 @@ jobs:
             exit 1
           fi
 
+      - name: Run unit tests
+        id: unit_tests
+        run: |
+          set -o pipefail
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-test.log
+
+      - name: Summarize unit test failures
+        if: failure() && steps.unit_tests.outcome == 'failure'
+        run: |
+          {
+            echo "### Compile or build errors"
+            echo '```'
+            grep -E "^e: |^w: .*error" /tmp/gradle-test.log | head -40 || true
+            echo '```'
+            echo "### What went wrong"
+            echo '```'
+            grep -A 12 -E "What went wrong|Execution failed for task" /tmp/gradle-test.log | head -60 || true
+            echo '```'
+            echo "### Failing tests"
+            echo '```'
+            grep -h -A 4 "<failure" app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -80 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports-${{ github.ref_name }}
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Build debug APK
         run: |
           if [ ! -f debug.keystore ]; then
@@ -56,22 +93,71 @@ jobs:
 
       - name: Stage APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk seham-alislam.apk
-          ls -l seham-alislam.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "seham-alislam-${GITHUB_REF_NAME}.apk"
+          ls -l "seham-alislam-${GITHUB_REF_NAME}.apk"
+
+      - name: Verify adhan audio inside the APK
+        run: |
+          python3 - <<'PYEOF'
+          import zipfile, sys
+          apk = 'app/build/outputs/apk/debug/app-debug.apk'
+          z = zipfile.ZipFile(apk)
+          found = {}
+          for n in sorted(z.namelist()):
+              if n.startswith('res/raw/') or n.startswith('assets/licenses/'):
+                  data = z.read(n)
+                  found[n] = (len(data), data[:4])
+          print('### APK contents check')
+          for n, (size, magic) in found.items():
+              print(f'{n}  {size} bytes  magic={magic!r}')
+          expected = ['res/raw/adhan_haram.ogg', 'res/raw/adhan_mecca.ogg', 'res/raw/adhan_ramadan.ogg']
+          problems = []
+          for name in expected:
+              if name not in found:
+                  problems.append(f'missing {name}')
+              elif found[name][1] != b'OggS':
+                  problems.append(f'{name} is not an Ogg stream')
+              elif found[name][0] < 200_000:
+                  problems.append(f'{name} looks truncated ({found[name][0]} bytes)')
+          if problems:
+              print('PROBLEMS: ' + '; '.join(problems))
+              sys.exit(1)
+          print('all three adhan recordings are packaged as valid Ogg streams')
+          PYEOF
 
       - name: Keep APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: seham-alislam-debug-apk
-          path: seham-alislam.apk
+          name: seham-alislam-debug-apk-${{ github.ref_name }}
+          path: seham-alislam-${{ github.ref_name }}.apk
           retention-days: 30
 
+      # A branch build publishes its own tag so it can be downloaded with one tap,
+      # and never touches the "latest" release he runs from main.
+      - name: Publish branch test release
+        if: github.ref == 'refs/heads/seham-prayer-qibla'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: adhan-test
+          name: نسخة تجريبية - الأذان والقبلة
+          prerelease: true
+          body: |
+            نسخة تجريبية من فرع seham-prayer-qibla: صوت أذان حقيقي، إذن المنبه الدقيق،
+            تعديل يدوي لدقايق كل صلاة، وتصحيح الانحراف المغناطيسي للقبلة.
+            الالتزام: ${{ github.sha }}
+          files: seham-alislam-${{ github.ref_name }}.apk
+          make_latest: false
+
+      # Only main publishes the shared "latest" release, so a branch build
+      # never replaces the build he is running on his phone.
       - name: Delete previous "latest" release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release delete latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
 
       - name: Publish "latest" release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -79,5 +165,5 @@ jobs:
           body: |
             أحدث نسخة من تطبيق سهام الإسلام.
             الالتزام: ${{ github.sha }}
-          files: seham-alislam.apk
+          files: seham-alislam-${{ github.ref_name }}.apk
           make_latest: true

@@ -64,6 +64,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +83,8 @@ import com.sihamalislam.quran.core.data.search.ArabicTextNormalizer
 import com.sihamalislam.quran.core.design.i18n.LocalAppStrings
 import com.sihamalislam.quran.core.design.theme.LocalSihamExtendedColors
 import com.sihamalislam.quran.core.design.theme.SihamPalette
+import com.sihamalislam.quran.features.prayer.adhan.AdhanSound
+import com.sihamalislam.quran.features.prayer.alarm.ExactAlarmPermission
 import com.sihamalislam.quran.features.prayer.domain.model.AsrJuristicMethod
 import com.sihamalislam.quran.features.prayer.domain.model.CalculationMethod
 import com.sihamalislam.quran.features.prayer.domain.model.PrayerType
@@ -121,6 +124,24 @@ fun PrayerTimesScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasNotificationPermission = granted
+    }
+
+    val exactAlarmLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        // عند العودة من شاشة النظام نعيد قراءة حالة الإذن ونعيد جدولة التنبيهات.
+        viewModel.refreshExactAlarmState()
+        viewModel.reschedulePrayerAlarms()
+    }
+
+    val customAdhanLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importCustomAdhan(uri)
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshExactAlarmState()
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -504,6 +525,47 @@ fun PrayerTimesScreen(
                         }
                     }
                 }
+            }
+
+            // Exact alarm permission status
+            item {
+                ExactAlarmCard(
+                    canScheduleExact = state.canScheduleExactAlarms,
+                    onOpenSettings = {
+                        val intent = ExactAlarmPermission.settingsIntent(context)
+                        if (intent != null) {
+                            runCatching { exactAlarmLauncher.launch(intent) }
+                        }
+                    },
+                    isEnglish = strings.isEnglish
+                )
+            }
+
+            // Adhan sound selection
+            item {
+                AdhanSoundCard(
+                    selected = AdhanSound.fromId(state.prayerPreferences.adhanSoundId),
+                    onSelect = viewModel::setAdhanSound,
+                    onPreview = viewModel::previewAdhan,
+                    isEnglish = strings.isEnglish,
+                    customName = state.prayerPreferences.customAdhanDisplayName,
+                    onPickCustom = {
+                        runCatching { customAdhanLauncher.launch(arrayOf("audio/*")) }
+                    },
+                    onClearCustom = viewModel::clearCustomAdhan,
+                    message = state.adhanMessage
+                )
+            }
+
+            // Manual per-prayer offsets
+            item {
+                PrayerOffsetsCard(
+                    offsets = state.prayerPreferences.offsets,
+                    labelFor = { prayer -> strings.prayerName(prayer) },
+                    onOffsetChange = viewModel::setPrayerOffset,
+                    onReset = viewModel::resetPrayerOffsets,
+                    isEnglish = strings.isEnglish
+                )
             }
 
             // Calculation info and methodology banner
