@@ -143,7 +143,9 @@ data class PrayerPreferences(
     val offsets: PrayerOffsets = PrayerOffsets(),
     val adhanSoundId: String = "mecca",
     val customAdhanFileName: String? = null,
-    val customAdhanDisplayName: String? = null
+    val customAdhanDisplayName: String? = null,
+    /** الوضع الليلي التلقائي بعد المغرب، ويُطبَّق عندما يكون المظهر على «النظام». */
+    val autoNightMode: Boolean = true
 ) {
     fun isNotificationEnabledFor(prayer: PrayerType): Boolean {
         if (!notificationsEnabled) return false
